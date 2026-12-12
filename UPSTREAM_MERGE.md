@@ -50,7 +50,8 @@ Important invariants:
   longest-keyword matching and hard-first ordering, `pride` would also match the
   normal `Vain Pride` pack and apply the hard weight there. Keep
   `test_hard_keywords_do_not_shadow_normal_pack_names` green when editing theme
-  pack keywords.
+  pack keywords. Upstream this as the standalone
+  `fix/tyrannical-pride-keyword` branch before the new-pack branch.
 - Team formation must keep the delayed reset-dialog check and the
   `teams/selected.png` verification. The 「要重置编队顺序吗？」 dialog can appear
   several seconds after the reset click while the formation screen is still

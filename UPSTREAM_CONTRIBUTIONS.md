@@ -73,27 +73,45 @@ not port that matcher into the upstream branch unless upstream asks for it.
 The pack is hard-only (`切磋琢春 复刻` / `Spring Cultivation BokGak`) and has a
 different weight from the original `spring` / `琢春` pack.
 
-- Upstream branch: `feat/spring-cultivation-bokgak`
-- Base: `upstream/main` (`a742895`)
-- Local commit: `33d3fef` (`feat(theme-pack): add Spring Cultivation BokGak`)
-- Files:
-  - `assets/app/theme_packs/Spring Cultivation BokGak.png`
-  - `assets/config/theme_pack_list.example.yaml`
-  - `app/theme_pack_setting_interface.py`
-  - `module/automation/automation.py` (wrapped-name fallback)
-  - `module/config/config.py` (hard-first effective list)
-  - `tests/test_theme_pack_catalog.py`
-- Not pushed and no PR while this note was written. The branch lives in the
-  main repo; the worktree at `/tmp/opencode/aalc-upstream-bokgak` is temporary.
-- Local checks: ruff passed; `tests/test_theme_pack_catalog.py` had 17 passed
-  and 1 skipped (the matcher test skips on Linux because upstream's input
-  backend imports `pyautogui`).
+Two stacked local branches:
 
-Hard-first matching exposed an existing collision: the hard keyword `pride`
-also matched the normal cover `Vain Pride`. The hard key was made more specific
-(`tyrannical`) and `test_hard_keywords_do_not_shadow_normal_pack_names` now
-guards the whole hard list against normal cover/display names. This is part of
-the same generic order change, not a special case for the new pack.
+| Branch | Commit | Base | Purpose |
+|--------|--------|------|---------|
+| `fix/tyrannical-pride-keyword` | `b26d518` | `a742895` | standalone keyword collision fix |
+| `feat/spring-cultivation-bokgak` | `8ab4ae0` | `b26d518` | new hard-only pack |
+
+The fix commit is first and independent:
+
+- `assets/config/theme_pack_list.example.yaml`: hard keyword `pride` ->
+  `tyrannical`.
+- `app/theme_pack_setting_interface.py`: hard name/cover mappings follow the
+  rename.
+- `tests/test_theme_pack_catalog.py`: Vain Pride / Tyrannical Pride match cases
+  plus `test_hard_keywords_do_not_shadow_normal_pack_names`.
+- Checks: ruff passed; 15 catalog tests passed.
+
+The feature commit is stacked on the fix and adds:
+
+- `assets/app/theme_packs/Spring Cultivation BokGak.png`
+- the new hard-only YAML keys and UI mappings
+- `module/automation/automation.py` wrapped-name fallback
+- `module/config/config.py` hard-first effective list
+- the new pack, matching-order, and matcher tests
+- Checks: ruff passed; 17 catalog tests passed, 1 skipped (the matcher test
+  skips on Linux because upstream's input backend imports `pyautogui`; Windows
+  CI runs it).
+
+If the fix PR is merged first, rebase `feat/spring-cultivation-bokgak` onto
+`upstream/main`; only the feature commit remains. If both are submitted
+together, open the fix PR first and stack the feature PR on it. Not pushed and
+no PR while this note was written. The branches live in the main repo; the
+worktree at `/tmp/opencode/aalc-upstream-bokgak` is temporary.
+
+The collision fix is separate because it is valid on its own: under hard-first
+or longest-keyword matching, `pride` also matches the normal **Vain Pride**
+(`虚张声势`) pack and would apply the hard **Tyrannical Pride** (`自以为`)
+weight there. The guard test protects all hard keywords against normal cover and
+display names. It is not a special case for Spring Cultivation BokGak.
 
 The hard-first merge and wrapped-name fallback are general improvements, not
 pack-specific exceptions. Any future hard-only pack with its own key behaves the
@@ -122,16 +140,21 @@ Upstream CI runs on Windows. The full matcher test imports the Windows input
 backend, so on Linux it is skipped with `pytest.importorskip("pyautogui")`; the
 catalog tests still run. Windows CI will execute the matcher test.
 
-## Opening the PR (only when approved)
+## Opening the PRs (only when approved)
 
-1. Push the branch to the fork:
-   `git push -u origin feat/<name>`
-2. Open a PR against `KIYI671/AhabAssistantLimbusCompany:main` from
-   `hx507/AhabAssistantLimbusCompanyForLinux:feat/<name>`.
-3. Keep the PR body focused on the user-visible change, the matching-order
-   behavior, and the tests. Mention that the branch was tested on the Linux
-   fork's environment and that Windows CI covers the input backend.
-4. Do not add fork-only documentation or Linux backend changes to the PR.
+1. Push both branches to the fork:
+   `git push -u origin fix/tyrannical-pride-keyword`
+   `git push -u origin feat/spring-cultivation-bokgak`
+2. Open the fix PR first, against `KIYI671/AhabAssistantLimbusCompany:main`
+   from `hx507/AhabAssistantLimbusCompanyForLinux:fix/tyrannical-pride-keyword`.
+3. Open the feature PR from `hx507/AhabAssistantLimbusCompanyForLinux:feat/spring-cultivation-bokgak`.
+   Keep it stacked on the fix branch while the fix is under review; if the fix
+   merges first, rebase the feature branch onto `upstream/main` so the feature
+   PR contains only the new-pack commit.
+4. Keep each PR body focused on its own change. Mention that the branch was
+   tested on the Linux fork's environment and that Windows CI covers the input
+   backend.
+5. Do not add fork-only documentation or Linux backend changes to either PR.
 
 ## Resource sync caveat
 
