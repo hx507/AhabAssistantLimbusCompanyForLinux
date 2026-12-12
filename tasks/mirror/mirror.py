@@ -45,6 +45,52 @@ def to_log_with_time(msg, elapsed_time):
     log.info(f"{msg} 总耗时:{time_string}")
 
 
+def click_claim_reward_confirm() -> bool:
+    """点击「是否领取奖励？」弹窗的确认按钮。
+
+    旧版 claim_rewards_confirm 模板是浅色对勾+深色底，当前 UI 是深色对勾+
+    浅色底，匹配度只有 0.4 左右。模板失败时用弹窗标题 OCR 确认弹窗存在，
+    再按旧模板位置（以及低阈值匹配结果）点击确认。
+    """
+    if auto.click_element(
+        "mirror/claim_reward/claim_rewards_confirm_assets.png",
+        threshold=0.75,
+        model="clam",
+        take_screenshot=True,
+    ):
+        return True
+    if auto.screenshot is None and auto.take_screenshot() is None:
+        return False
+    width, height = auto.screenshot.size
+    crop = (int(width * 0.20), int(height * 0.20), int(width * 0.80), int(height * 0.80))
+    if not auto.find_language_text(
+        ["是否领取", "领取奖励"],
+        ["Claim the rewards", "claim the rewards"],
+        my_crop=crop,
+    ):
+        return False
+    template = ImageUtils.load_image(
+        "mirror/claim_reward/claim_rewards_confirm_assets.png", resize=False
+    )
+    if template is None:
+        return False
+    bbox = ImageUtils.get_bbox(template)
+    expected = (
+        (bbox[0] + bbox[2]) / 2 * width / template.shape[1],
+        (bbox[1] + bbox[3]) / 2 * height / template.shape[0],
+    )
+    position = expected
+    low = auto.find_element(
+        "mirror/claim_reward/claim_rewards_confirm_assets.png", threshold=0.15
+    )
+    tolerance = width * 0.03
+    if low and abs(low[0] - expected[0]) <= tolerance and abs(low[1] - expected[1]) <= tolerance:
+        position = low
+    log.debug(f"领取奖励确认框模板未命中，点击确认按钮: {position}")
+    auto.mouse_click(position[0], position[1])
+    return True
+
+
 class Mirror:
     def __init__(self, team_setting: TeamSetting, team_num: int):
         team_setting = team_setting.model_copy(deep=True)  # 避免修改原始配置
@@ -582,12 +628,7 @@ class Mirror:
                 continue
             if auto.click_element("mirror/claim_reward/rewards_acquired_assets.png"):
                 continue
-            if auto.click_element(
-                "mirror/claim_reward/claim_rewards_confirm_assets.png",
-                threshold=0.75,
-                model="clam",
-                take_screenshot=True,
-            ):
+            if click_claim_reward_confirm():
                 continue
             if failed:
                 auto.mouse_click_blank()
@@ -1607,11 +1648,7 @@ class Mirror:
             # 如果回到主界面，退出循环
             if auto.click_element("mirror/claim_reward/rewards_acquired_assets.png"):
                 return True
-            if auto.click_element(
-                "mirror/claim_reward/claim_rewards_confirm_assets.png",
-                threshold=0.75,
-                model="clam",
-            ):
+            if click_claim_reward_confirm():
                 continue
             if self.hard_reward_eligible and cfg.save_rewards:
                 auto.click_element("mirror/claim_reward/claim_rewards_assets.png")

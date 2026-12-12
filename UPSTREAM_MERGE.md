@@ -49,6 +49,11 @@ Important invariants:
   `_click_enkephalin_confirm`. The old `enkephalin_confirm_assets.png` template
   now scores around 0.3; without the fallback the code clicks cancel and reports
   success without converting stamina.
+- Reward claiming must keep `click_claim_reward_confirm`. The old
+  `claim_rewards_confirm_assets.png` template is inverted (light check on dark
+  background) versus the current beige confirm button, scoring around 0.4. The
+  fallback OCRs 「是否领取奖励？」/“Claim the rewards” and clicks the old template
+  center; without it the bot reopens the claim dialog forever.
 - Theme-pack selection: `mirror/theme_pack/theme_pack_features.png` matches the
   small red “Q” icon at the card’s top-right, not the card body. Drag from the
   card body (left-center or center offsets) and keep the slow
