@@ -49,6 +49,11 @@ Important invariants:
   `_click_enkephalin_confirm`. The old `enkephalin_confirm_assets.png` template
   now scores around 0.3; without the fallback the code clicks cancel and reports
   success without converting stamina.
+- Manual stop uses `STOP_EVENT` checked by `take_screenshot`, input wrappers and
+  pause waits. Keep the cooperative stop: hard `QThread.terminate()` while the
+  game window is gone can freeze AALC in a screenshot-failure loop. Manual stop
+  also runs the configured after-completion actions (exit game / exit AALC) in a
+  background thread.
 - Named-team selection on Linux must keep the `mouse_scroll_at` wheel path in
   `select_battle_team`. The team list is a small scroll container; XTest swipe
   gestures under gamescope are flaky and can overshoot `编队#N`, while the wheel

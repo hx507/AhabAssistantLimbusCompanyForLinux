@@ -19,6 +19,7 @@ from utils.singletonmeta import SingletonMeta
 
 from ..config import cfg
 from ..logger import log
+from ..my_error.my_error import userStopError
 from ..ocr import ocr
 from .input_handlers.input import AbstractInput
 from .screenshot import ScreenShot
@@ -26,6 +27,23 @@ from .screenshot import ScreenShot
 # ponytail: 交互门最长关闭时间。监控线程卡在持久弹窗上时,超时放行业务输入,
 # 恢复 retry() 等流程的卡死看门狗(kill_game/restart_game)。
 GATE_WAIT_TIMEOUT = 30.0
+
+# 手动停止脚本时置位；任务线程在截图/输入/暂停处检查并抛出 userStopError，
+# 避免 QThread.terminate() 硬杀 Python 线程造成界面卡死。
+STOP_EVENT = threading.Event()
+
+
+def request_stop() -> None:
+    STOP_EVENT.set()
+
+
+def clear_stop() -> None:
+    STOP_EVENT.clear()
+
+
+def raise_if_stop_requested() -> None:
+    if STOP_EVENT.is_set():
+        raise userStopError("用户主动终止程序")
 
 
 @dataclass(frozen=True)
@@ -144,8 +162,10 @@ class Automation(metaclass=SingletonMeta):
         """
 
         def wrapper(*args, **kwargs):
+            raise_if_stop_requested()
             while True:
                 gate_open = self._interaction_gate.wait(timeout=GATE_WAIT_TIMEOUT)
+                raise_if_stop_requested()
                 with self._input_lock:
                     if gate_open and self._interaction_gate.is_set():
                         method = getattr(self.input_handler, method_name)
@@ -355,6 +375,7 @@ class Automation(metaclass=SingletonMeta):
         start_time = time.time()
         screenshot_interval_time = interval if interval is not None else (cfg.screenshot_interval or 0.85)
         while True:
+            raise_if_stop_requested()
             try:
                 if time.time() - self.last_screenshot_time < screenshot_interval_time:
                     wait_time = max(

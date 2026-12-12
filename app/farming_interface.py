@@ -1,4 +1,5 @@
 import sys
+import threading
 from typing import Callable
 
 from PySide6.QtCore import QT_TRANSLATE_NOOP, Qt
@@ -45,12 +46,14 @@ from module.after_completion_types import (
     normalize_after_completion_config,
 )
 from module.automation import auto
+from module.automation.automation import clear_stop, request_stop
 from module.config import TeamSetting, cfg
 from module.game_and_screen import screen
 from module.hotkey_listener import ExactGlobalHotKeys
 from module.logger import log
 from module.logger.my_log import ui_log_dispatcher
 from module.system_actions import (
+    execute_after_completion,
     get_after_completion_config,
     set_after_completion_config,
 )
@@ -640,6 +643,9 @@ class FarmingInterfaceLeft(QWidget):
             self._disable_setting(self.parent())
             self.create_and_start_script()
         else:
+            # 先让脚本线程在下一个截图/输入点自行退出，避免游戏窗口消失后
+            # 线程在截图失败循环里空转，也避免 QThread.terminate() 硬杀导致界面卡死。
+            request_stop()
             if cfg.set_reduce_miscontact and cfg.simulator is False:
                 # 手动停止时仍需恢复游戏窗口，但这里不再要求抢前台。
                 screen.reset_win(activate=False)
@@ -676,6 +682,9 @@ class FarmingInterfaceLeft(QWidget):
             if thread_was_running:
                 auto.clear_img_cache()
             mediator.mirror_bar_kill_signal.emit()
+            # 手动停止原本只杀线程，不执行“结束后操作”。这里补上退出游戏/
+            # 退出AALC等配置，并放到后台线程，避免 kill_game 等待时冻结界面。
+            threading.Thread(target=self._run_manual_stop_actions, daemon=True).start()
 
     def start_tasks_from_command(self):
         """Start a command/scheduled task without toggling a running task to stop."""
@@ -749,6 +758,8 @@ class FarmingInterfaceLeft(QWidget):
             msg = "开始进行所有任务"
             log.info(msg)
             ui_log_dispatcher.clear()
+            # 上一次异常停止可能留下停止标记，新任务启动前清除。
+            clear_stop()
             # 启动脚本线程
             self.my_script = my_script_task()
             # 设置脚本线程为守护(当程序被关闭，一起停止)
@@ -761,10 +772,33 @@ class FarmingInterfaceLeft(QWidget):
             self._enable_setting(self.parent())
             self.reset_pause_resume_button()
 
+    def _run_manual_stop_actions(self):
+        """执行手动停止后的“结束后操作”（退出游戏/AALC等）。"""
+        try:
+            actions, power_action = get_after_completion_config()
+            should_exit_aalc = execute_after_completion(actions, power_action)
+        except Exception:
+            log.exception("手动停止后的收尾动作失败")
+            return
+        if should_exit_aalc:
+            mediator.kill_signal.emit()
+
     def stop_script(self):
         if self.my_script and self.my_script.isRunning():
             log.debug("正在终止脚本线程...")
-            self.my_script.terminate()  # 终止线程
+            request_stop()
+            if self.my_script.wait(5000):
+                log.debug("脚本线程已响应停止")
+                clear_stop()
+            else:
+                log.warning("脚本线程未在5秒内响应停止，强制终止")
+                self.my_script.terminate()  # 最后手段
+                if self.my_script.wait(2000):
+                    clear_stop()
+                else:
+                    log.error("强制终止后脚本线程仍未退出，保留停止标记")
+        else:
+            clear_stop()
 
     def my_stop_shortcut(self):
         current_text = self.link_start_button.get_text()

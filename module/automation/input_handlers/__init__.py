@@ -30,6 +30,9 @@ class AbstractInput:
         """
         pause_identity = False
         while self.is_pause:
+            from module.automation.automation import raise_if_stop_requested
+
+            raise_if_stop_requested()
             if pause_identity is not False:
                 log.info("AALC 已暂停")
                 pause_identity = True
