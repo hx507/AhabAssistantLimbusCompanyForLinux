@@ -1,3 +1,5 @@
+# ruff: noqa: E402
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from re import IGNORECASE, findall, search
@@ -6,10 +8,11 @@ from time import monotonic, time_ns
 
 import cv2
 import numpy as np
-import win32gui
 from PIL import Image
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+
+IS_WINDOWS = sys.platform == "win32"
 
 from module.automation import auto
 from module.automation.input_handlers.input import BackgroundInput, Input
@@ -244,17 +247,17 @@ class SchemacraftRun(QThread):
         else:
             hwnd = screen.handle.init_handle(screen.title)
             if not hwnd:
-                raise RuntimeError("请先打开 Windows 游戏客户端")
+                raise RuntimeError("请先打开游戏客户端")
             if screen.handle.isMinimized:
                 screen.handle.restore()
-            if not screen.handle.isActive:
+            if not screen.handle.isActive and not getattr(screen.handle, "nested", False):
                 try:
                     screen.handle.setForeground()
-                except win32gui.error:
+                except Exception:
                     self.status.emit("请将游戏切到前台")
             auto.init_input()
             mouse = BackgroundInput()
-            capture = ScreenShot.take_screenshot_gdi
+            capture = ScreenShot.take_screenshot_gdi if IS_WINDOWS else ScreenShot.take_screenshot
         if mouse.is_pause:
             raise RuntimeError("请先恢复 AALC 的输入")
         path_manager.initialize_paths(reset_eliminations=False)
@@ -268,9 +271,9 @@ class SchemacraftRun(QThread):
         battle_turn = 0
         self.status.emit("正在识别游戏画面")
         while not self.stop_requested.is_set():
-            if hwnd is not None and (screen.handle.hwnd != hwnd or not win32gui.IsWindow(hwnd)):
+            if hwnd is not None and (screen.handle.hwnd != hwnd or not screen.handle.is_window_valid()):
                 raise RuntimeError("游戏窗口已关闭")
-            if hwnd is not None and not screen.handle.isActive:
+            if hwnd is not None and not screen.handle.isActive and not getattr(screen.handle, "nested", False):
                 if self.inactive_since is None:
                     self.inactive_since = monotonic()
                     log.info("图式构筑：等待游戏窗口回到前台")
@@ -355,7 +358,10 @@ class SchemacraftRun(QThread):
                         return
                     if self.stop_requested.is_set():
                         break
-                    if hwnd is None or (screen.handle.isActive and screen.handle.hwnd == hwnd):
+                    if hwnd is None or (
+                        screen.handle.hwnd == hwnd
+                        and (screen.handle.isActive or getattr(screen.handle, "nested", False))
+                    ):
                         self.perform_action(mouse, position, width, height, steam=hwnd is not None)
                         self.status.emit(label)
                         log.info(f"图式构筑：{label}")

@@ -700,6 +700,9 @@ class MainWindow(FramelessWindow):
             self.help_interface.load_markdown(url)
 
     def download_and_install(self, file_name):
+        if os.name != "nt":
+            log.warning("Linux 版本暂不支持自动更新，请使用 git pull 或软件包管理器更新")
+            return
         messages_box = MessageBoxConfirm(self.tr("更新提醒"), self.tr("下载已经完成，是否开始更新"), self.window())
         if messages_box.exec():
             source_file = os.path.abspath("./AALC Updater.exe")

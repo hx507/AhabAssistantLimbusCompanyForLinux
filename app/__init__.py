@@ -1,3 +1,5 @@
+import sys
+
 from enum import Enum
 
 from PySide6.QtCore import QT_TRANSLATE_NOOP
@@ -231,11 +233,18 @@ all_checkbox_config_name = [
     "observe_ego_gift",
 ]
 
-win_input_type_options = {
-    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "前台模式 (pyautogui)"): "foreground",
-    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "后台模式 (默认) (pywin32)"): "background",
-    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "后台增强 (pywin32+set_window_pos)"): "window_move",
-}
+win_input_type_options = (
+    {
+        QT_TRANSLATE_NOOP("ComboBoxSettingCard", "前台模式 (pyautogui)"): "foreground",
+        QT_TRANSLATE_NOOP("ComboBoxSettingCard", "后台模式 (默认) (pywin32)"): "background",
+        QT_TRANSLATE_NOOP("ComboBoxSettingCard", "后台增强 (pywin32+set_window_pos)"): "window_move",
+    }
+    if sys.platform == "win32"
+    else {
+        QT_TRANSLATE_NOOP("ComboBoxSettingCard", "后台模式 (gamescope 嵌套 X11)"): "background",
+        QT_TRANSLATE_NOOP("ComboBoxSettingCard", "前台模式 (需要游戏窗口焦点)"): "foreground",
+    }
+)
 
 
 class AnnouncementStatus(Enum):

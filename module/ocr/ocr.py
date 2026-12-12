@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -24,7 +25,7 @@ class OCR(metaclass=SingletonMeta):
                 "Rec.model_type": ModelType.MOBILE,
                 "Rec.ocr_version": OCRVersion.PPOCRV4,
             },
-            config_path=r"assets\config\default_rapidocr.yaml",
+            config_path=str(Path("assets/config/default_rapidocr.yaml")),
         )
 
     def run(self, image: Image.Image | np.ndarray | str) -> RapidOCROutput:

@@ -1,0 +1,318 @@
+"""Linux input backend.
+
+AALC's Linux build uses a nested X server (gamescope is recommended) for true
+background operation.  gamescope gives the game its own X display; XTest
+events injected into that display are real input there and are independent of
+the desktop focus.
+
+If the game is running directly on the desktop's XWayland display there is no
+way for an X11 client to deliver keyboard input to an unfocused Wine window, so
+AALC falls back to foreground mode: the game window is focused before each
+input batch and synthetic events are sent with XSendEvent.
+"""
+
+from __future__ import annotations
+
+import random
+from time import sleep
+
+from module.config import cfg
+from module.game_and_screen import screen
+from module.logger import log
+
+from . import AbstractInput
+from .scroll_swipe import build_windows_scroll_swipe_plan
+
+_BUTTON_LEFT = 1
+_BUTTON_WHEEL_UP = 4
+_BUTTON_WHEEL_DOWN = 5
+
+_SHIFTED_CHARS = {
+    "!": "1",
+    "@": "2",
+    "#": "3",
+    "$": "4",
+    "%": "5",
+    "^": "6",
+    "&": "7",
+    "*": "8",
+    "(": "9",
+    ")": "0",
+    "_": "-",
+    "+": "=",
+    "{": "[",
+    "}": "]",
+    "|": "\\",
+    ":": ";",
+    '"': "'",
+    "<": ",",
+    ">": ".",
+    "?": "/",
+    "~": "`",
+}
+
+
+class LinuxInput(AbstractInput):
+    """Shared implementation for the foreground/background input modes."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.use_post_message = True
+        self._warned_no_nested = False
+
+    # ------------------------------------------------------------------ mode
+    @property
+    def handle(self):
+        return screen.handle
+
+    def _mode(self) -> str:
+        if getattr(self.handle, "nested", False):
+            return "nested"
+        if cfg.win_input_type == "background" and not self._warned_no_nested:
+            self._warned_no_nested = True
+            log.warning("未检测到 gamescope 嵌套显示，后台输入将退化为前台模式（会抢占游戏窗口焦点）")
+        return "xsend"
+
+    def set_active(self) -> None:
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            return
+        try:
+            self.handle.setForeground()
+            self.handle.set_input_focus()
+        except Exception as exc:
+            log.debug(f"激活游戏窗口失败: {exc}")
+        sleep(0.05)
+
+    def get_mouse_position(self) -> tuple[int, int]:
+        return self.handle.pointer_position()
+
+    def _nested_point(self, x: int, y: int) -> tuple[int, int]:
+        rect = self.handle.rect(True)
+        return rect[0] + int(x), rect[1] + int(y)
+
+    # ---------------------------------------------------------------- mouse
+    def mouse_click(self, x, y, times=1, move_back=False) -> bool:
+        log.debug(f"点击位置:({x},{y})", stacklevel=2)
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_motion(*self._nested_point(x, y))
+            for _ in range(max(1, int(times))):
+                self.handle.xtest_button(_BUTTON_LEFT, True)
+                sleep(0.03)
+                self.handle.xtest_button(_BUTTON_LEFT, False)
+                sleep(0.03)
+        else:
+            self.set_active()
+            self.handle.send_motion(x, y)
+            for _ in range(max(1, int(times))):
+                self.handle.send_button(x, y, True)
+                sleep(0.03)
+                self.handle.send_button(x, y, False)
+                sleep(0.03)
+        self.wait_pause()
+        return True
+
+    def mouse_click_blank(self, coordinate=(1, 1), times=1, move_back=False) -> bool:
+        log.debug("点击（1，1）空白位置", stacklevel=2)
+        x = coordinate[0] + random.randint(0, 10)
+        y = coordinate[1] + random.randint(0, 10)
+        self.mouse_click(x, y, times=times)
+        self.wait_pause()
+        return True
+
+    def mouse_to_blank(self, coordinate=(1, 1), move_back=False) -> None:
+        # Background input deliberately does not move the real pointer.
+        log.debug("鼠标移动到空白，避免遮挡（Linux 输入忽略）", stacklevel=2)
+        if self._mode() == "nested":
+            self.handle.xtest_motion(*self._nested_point(*coordinate))
+        self.wait_pause()
+
+    def mouse_move(self, coordinate=(1, 1)) -> None:
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_motion(*self._nested_point(*coordinate))
+        self.wait_pause()
+
+    def _press(self, x: int, y: int) -> None:
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_motion(*self._nested_point(x, y))
+            self.handle.xtest_button(_BUTTON_LEFT, True)
+        else:
+            self.set_active()
+            self.handle.send_motion(x, y)
+            self.handle.send_button(x, y, True, state=0)
+
+    def _move_pressed(self, x: int, y: int) -> None:
+        if self._mode() == "nested":
+            self.handle.xtest_motion(*self._nested_point(x, y))
+        else:
+            self.handle.send_motion(x, y, state=1)
+
+    def _release(self, x: int, y: int) -> None:
+        if self._mode() == "nested":
+            self.handle.xtest_motion(*self._nested_point(x, y))
+            self.handle.xtest_button(_BUTTON_LEFT, False)
+        else:
+            self.handle.send_button(x, y, False, state=0)
+
+    def _drag_to(self, x: int, y: int, dx: int, dy: int, duration: float) -> None:
+        steps = max(2, int(max(0.05, duration) / 0.02))
+        for index in range(1, steps + 1):
+            ratio = index / steps
+            self._move_pressed(int(x + dx * ratio), int(y + dy * ratio))
+            sleep(0.01)
+
+    def mouse_drag(self, x, y, drag_time=0.1, dx=0, dy=0, move_back=True) -> None:
+        self._press(x, y)
+        self._drag_to(x, y, dx, dy, drag_time)
+        sleep(0.5)
+        self._release(x + dx, y + dy)
+        self.wait_pause()
+
+    def mouse_drag_down(self, x, y, reverse=1, move_back=True) -> None:
+        scale = cfg.set_win_size / 1080
+        self._press(x, y)
+        end_y = y + int(300 * scale * reverse)
+        self._drag_to(x, y, 0, end_y - y, 0.4)
+        self._release(x, end_y)
+        self.wait_pause()
+
+    def mouse_drag_link(self, position: list, drag_time=0.1, move_back=False) -> None:
+        if not position:
+            return
+        self._press(*position[0])
+        for pos in position[1:]:
+            self._drag_to(pos[0], pos[1], 0, 0, drag_time)
+        self._release(*position[-1])
+        self.wait_pause()
+
+    def mouse_swipe_for_scroll(self, x, y, duration=0.3, dx=0, dy=0, move_back=True) -> None:
+        plan, settle_duration = build_windows_scroll_swipe_plan(x, y, dx, dy, duration)
+        self._press(*plan[0][0])
+        for point, move_duration in plan[1:]:
+            self._drag_to(point[0], point[1], 0, 0, move_duration)
+        if settle_duration:
+            sleep(settle_duration)
+        self._release(*plan[-1][0])
+        self.wait_pause()
+
+    def mouse_scroll(self, direction: int = -3) -> bool:
+        log.debug("鼠标滚动滚轮", stacklevel=2)
+        width = max(1, self.handle.width(True))
+        height = max(1, self.handle.height(True))
+        center_x, center_y = width // 2, height // 2
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_motion(*self._nested_point(center_x, center_y))
+            button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
+            for _ in range(max(1, abs(int(direction)))):
+                self.handle.xtest_button(button, True)
+                self.handle.xtest_button(button, False)
+                sleep(0.03)
+        else:
+            self.set_active()
+            self.handle.send_motion(center_x, center_y)
+            button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
+            for _ in range(max(1, abs(int(direction)))):
+                self.handle.send_button(center_x, center_y, True, button=button)
+                self.handle.send_button(center_x, center_y, False, button=button)
+                sleep(0.03)
+        return True
+
+    # --------------------------------------------------------------- keyboard
+    def key_press(self, key):
+        from module.game_and_screen.linux_x11 import keysym_for_key
+
+        keysym = keysym_for_key(key)
+        if keysym is None:
+            log.warning(f"不支持的按键: {key}")
+            return False
+        keycode = self.handle.keycode(keysym)
+        if not keycode:
+            log.warning(f"无法映射按键: {key}")
+            return False
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_key(keycode, True)
+            sleep(0.02)
+            self.handle.xtest_key(keycode, False)
+        else:
+            self.set_active()
+            self.handle.send_key(keycode, True)
+            sleep(0.02)
+            self.handle.send_key(keycode, False)
+        return True
+
+    def key_down(self, key: str) -> None:
+        from module.game_and_screen.linux_x11 import keysym_for_key
+
+        keysym = keysym_for_key(key)
+        if keysym is None:
+            return
+        keycode = self.handle.keycode(keysym)
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_key(keycode, True)
+        else:
+            self.set_active()
+            self.handle.send_key(keycode, True)
+
+    def key_up(self, key: str) -> None:
+        from module.game_and_screen.linux_x11 import keysym_for_key
+
+        keysym = keysym_for_key(key)
+        if keysym is None:
+            return
+        keycode = self.handle.keycode(keysym)
+        if self._mode() == "nested":
+            self.handle.xtest_key(keycode, False)
+        else:
+            self.handle.send_key(keycode, False)
+
+    def input_text(self, text: str):
+        if not text:
+            log.warning("未提供要粘贴的文本")
+            return
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.type_text(text)
+            return
+        self.set_active()
+        self._send_text_keys(text)
+
+    def _send_text_keys(self, text: str) -> None:
+        from module.game_and_screen.linux_x11 import keysym_for_key
+
+        for char in text:
+            shifted = char.isupper() or char in _SHIFTED_CHARS
+            if char.isalpha():
+                name = char.lower()
+            elif char in _SHIFTED_CHARS:
+                name = _SHIFTED_CHARS[char]
+            else:
+                name = char
+            keysym = keysym_for_key(name)
+            if keysym is None:
+                log.debug(f"跳过无法输入的字符: {char!r}")
+                continue
+            keycode = self.handle.keycode(keysym)
+            if not keycode:
+                continue
+            self.handle.send_key(keycode, True, state=1 if shifted else 0)
+            sleep(0.02)
+            self.handle.send_key(keycode, False, state=1 if shifted else 0)
+            sleep(0.03)
+
+
+class Input(LinuxInput):
+    """Foreground mode.  Kept as a separate class for configuration parity."""
+
+
+class BackgroundInput(LinuxInput):
+    """Background mode (XTest inside gamescope) or focus fallback."""
+
+
+class WindowMoveInput(BackgroundInput):
+    """Compatibility alias for the Windows window-move mode."""

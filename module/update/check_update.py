@@ -2,6 +2,7 @@ import os  # 导入os模块以便操作文件路径
 import re
 import shutil
 import subprocess
+import sys
 from enum import Enum
 from threading import Thread
 from typing import Callable
@@ -133,6 +134,15 @@ class UpdateThread(QThread):
         更新线程的主逻辑。
         检查是否有新版本，如果有则发送更新可用信号；否则发送成功信号。
         """
+        if sys.platform != "win32":
+            log.info("Linux 版本不检查 AALC 自动更新；图片资源仍与资源仓库同步，请通过 git pull 更新程序")
+            # Linux 源码构建无法与 Windows Release 版本号直接比较。这里放行图片
+            # 资源同步，让资源清单按用户选择精确镜像远端仓库。
+            self.is_prerelease = False
+            self.is_current_version_latest = True
+            self.new_version = cfg.version
+            self.updateSignal.emit(UpdateStatus.SUCCESS)
+            return
         try:
             # 如果标志位为 False 且配置中的检查更新标志也为 False，则直接返回
             if self.flag and not cfg.get_value("check_update"):

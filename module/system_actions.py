@@ -27,6 +27,8 @@ _ES_DISPLAY_REQUIRED = 0x00000002
 _power_keep_awake_lock = threading.Lock()
 # SetThreadExecutionState 绑定调用线程，因此这里不能用单个全局 depth 表达状态。
 _power_keep_awake_depths: dict[int, int] = {}
+# Linux 使用 systemd-inhibit 子进程保持唤醒（不阻止用户操作）。
+_linux_inhibit_process: subprocess.Popen | None = None
 _completion_actions_suspended = threading.Event()
 
 
@@ -123,6 +125,7 @@ def apply_power_keep_awake(enable: bool) -> None:
     这里按线程维护深度计数，避免跨线程共享全局状态导致错误释放。
     """
     if os.name != "nt":
+        _apply_power_keep_awake_linux(enable)
         return
 
     try:
@@ -141,11 +144,75 @@ def apply_power_keep_awake(enable: bool) -> None:
         log.exception("设置防息屏状态失败")
 
 
+def _apply_power_keep_awake_linux(enable: bool) -> None:
+    """Keep the session awake on Linux via systemd-inhibit."""
+    global _linux_inhibit_process
+
+    with _power_keep_awake_lock:
+        if enable:
+            if _linux_inhibit_process is not None:
+                return
+            command = [
+                "systemd-inhibit",
+                "--what=idle:sleep",
+                "--who=AALC",
+                "--why=Limbus Company automation is running",
+                "--mode=block",
+                "sleep",
+                "infinity",
+            ]
+            try:
+                _linux_inhibit_process = subprocess.Popen(
+                    command,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                log.info("已启用 systemd 防休眠")
+            except Exception:
+                log.exception("启用 systemd 防休眠失败")
+            return
+
+        process = _linux_inhibit_process
+        _linux_inhibit_process = None
+        if process is not None and process.poll() is None:
+            try:
+                process.terminate()
+                process.wait(timeout=3)
+            except Exception:
+                try:
+                    process.kill()
+                except Exception:
+                    pass
+            log.info("已恢复系统默认息屏策略")
+
+
 def _action_exit_game() -> None:
-    from module.game_and_screen import game_process, screen
+    from module.game_and_screen import game_process
 
     if os.name != "nt":
-        log.info("跳过退出游戏：仅支持 Windows")
+        if cfg.get_value("simulator", False):
+            simulator_type = cfg.get_value("simulator_type", 0)
+            if simulator_type == 0:
+                log.info("跳过退出游戏：MuMu 模拟器仅支持 Windows")
+                return
+            from module.automation.input_handlers.simulator.simulator_control import (
+                SimulatorControl,
+            )
+
+            if SimulatorControl.connection_device is not None:
+                SimulatorControl.connection_device.close_current_app()
+                log.info("已执行：退出游戏（模拟器）")
+            return
+
+        if not game_process.check_game_alive():
+            log.info("跳过退出游戏：游戏进程未运行")
+            return
+        from tasks.base.retry import _terminate_game_processes
+
+        count = _terminate_game_processes()
+        if count:
+            log.info(f"已执行：退出游戏（结束 {count} 个进程）")
         return
 
     if cfg.get_value("simulator", False):
@@ -171,6 +238,8 @@ def _action_exit_game() -> None:
         return
 
     try:
+        from module.game_and_screen import screen
+
         hwnd = getattr(screen.handle, "hwnd", 0)
         if hwnd:
             try:
@@ -200,6 +269,9 @@ def _action_exit_emulator() -> None:
         return
     simulator_type = cfg.get_value("simulator_type", 0)
     if simulator_type == 0:
+        if os.name != "nt":
+            log.info("跳过退出模拟器：MuMu 模拟器仅支持 Windows")
+            return
         from module.automation.input_handlers.simulator.mumu_control import (
             MumuControl,
         )
@@ -226,6 +298,23 @@ def _action_exit_emulator() -> None:
 def _action_power(power_action: str) -> None:
     if power_action == POWER_ACTION_NONE:
         return
+
+    if os.name != "nt":
+        commands = {
+            POWER_ACTION_SLEEP: (["systemctl", "suspend"], "睡眠"),
+            POWER_ACTION_HIBERNATE: (["systemctl", "hibernate"], "休眠"),
+            POWER_ACTION_SHUTDOWN: (["systemctl", "poweroff"], "关机"),
+            POWER_ACTION_LOCK: (["loginctl", "lock-session"], "锁屏"),
+        }
+        item = commands.get(power_action)
+        if item is None:
+            log.warning(f"未知电源动作: {power_action}")
+            return
+        command, label = item
+        if _run_command(command) == 0:
+            log.info(f"已执行：{label}")
+        return
+
     if power_action == POWER_ACTION_SLEEP:
         if _run_command(["rundll32.exe", "powrprof.dll,SetSuspendState", "Sleep"]) == 0:
             log.info("已执行：睡眠")
@@ -252,9 +341,6 @@ def execute_after_completion(actions: Iterable[str], power_action: str) -> bool:
     执行结束后动作。
     返回值表示是否需要退出 AALC（由 exit_aalc 动作决定）。
     """
-    if os.name != "nt":
-        return False
-
     if _completion_actions_suspended.is_set():
         # 队列中仍有等待启动的任务：整体跳过本次收尾，
         # 避免退出 AALC / 关机 / 关模拟器打断后续排队任务。

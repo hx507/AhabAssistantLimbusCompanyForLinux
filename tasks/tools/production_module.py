@@ -1,9 +1,15 @@
+# ruff: noqa: E402
+import sys
 from datetime import datetime, timedelta
 from time import monotonic
 
-import win32con
-import win32gui
 from PySide6.QtCore import Qt, QThread, Signal
+
+IS_WINDOWS = sys.platform == "win32"
+if IS_WINDOWS:
+    import win32con
+    import win32gui
+
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QLabel,
@@ -174,6 +180,8 @@ class ProductionWork(QThread):
 
     def _set_win(self):
         if cfg.simulator:
+            return
+        if not IS_WINDOWS:
             return
         try:
             hwnd = screen.handle.hwnd

@@ -1,22 +1,49 @@
-try:
-    from windows_toasts import (
-        InteractableWindowsToaster,
-        Toast,
-        ToastActivatedEventArgs,
-        ToastAudio,
-        ToastButton,
-        ToastButtonColour,
-        ToastDisplayImage,
-        ToastDuration,
-        ToastImage,
-        ToastImagePosition,
-        ToastInputSelectionBox,
-        ToastInputTextBox,
-        ToastSelection,
-    )
+import os
+import subprocess
+import sys
+from enum import Enum
+from pathlib import Path
+from typing import Callable
 
-    IMPORT_SUCCESS = True
-except ImportError:
+IS_WINDOWS = sys.platform == "win32"
+
+if IS_WINDOWS:
+    try:
+        from windows_toasts import (
+            InteractableWindowsToaster,
+            Toast,
+            ToastActivatedEventArgs,
+            ToastAudio,
+            ToastButton,
+            ToastButtonColour,
+            ToastDisplayImage,
+            ToastDuration,
+            ToastImage,
+            ToastImagePosition,
+            ToastInputSelectionBox,
+            ToastInputTextBox,
+            ToastSelection,
+        )
+
+        IMPORT_SUCCESS = True
+    except ImportError:
+        IMPORT_SUCCESS = False
+        from typing import TYPE_CHECKING
+
+        if TYPE_CHECKING:
+            from windows_toasts import (
+                InteractableWindowsToaster,
+                Toast,
+                ToastActivatedEventArgs,
+                ToastAudio,
+                ToastButton,
+                ToastButtonColour,
+                ToastDisplayImage,
+                ToastDuration,
+                ToastImage,
+                ToastImagePosition,
+            )
+else:
     IMPORT_SUCCESS = False
     from typing import TYPE_CHECKING
 
@@ -46,11 +73,11 @@ except ImportError:
     from module.config import cfg
     from module.logger import log
 
+import os
 import sys
-import winreg
-from enum import Enum
-from pathlib import Path
-from typing import Callable
+
+if sys.platform == "win32":
+    import winreg
 
 from PySide6.QtWidgets import QApplication
 
@@ -60,7 +87,7 @@ APPID = "AALC_Notification"
 """注册表内的应用ID"""
 APPNAME = "AALC"
 """显示的通知名称"""
-ICONPATH = r"assets\logo\my_icon.png"
+ICONPATH = "assets/logo/my_icon.png"
 """图标路径"""
 
 
@@ -221,7 +248,7 @@ def _test_template_toast(title, msg, app_id, on_activated):
     if cfg.resonate_with_Ahab:
         from random import randint
 
-        toast.audio = ToastAudio(Path(r"assets\audio\This_is_all_your_fault_" + f"{randint(1, 4)}.mp3"))
+        toast.audio = ToastAudio(Path("assets/audio/This_is_all_your_fault_" + f"{randint(1, 4)}.mp3"))
 
     # 定义回调函数
     def on_click(args: ToastActivatedEventArgs):
@@ -240,6 +267,33 @@ def _test_template_toast(title, msg, app_id, on_activated):
 
     # 发送通知
     toaster.show_toast(toast)
+
+
+def _send_linux_toast(title: str, msg: list[str] | str, app_name: str = APPNAME, icon_path: str = ICONPATH) -> bool:
+    """Send a desktop notification through notify-send (KDE/GNOME compatible)."""
+    lines = [msg] if isinstance(msg, str) else list(msg)
+    body = "\n".join(str(line) for line in lines)
+    icon = Path(icon_path)
+    if not icon.is_absolute():
+        icon = Path(__file__).resolve().parents[1] / icon
+    command = ["notify-send", "-a", app_name, "-t", "8000"]
+    if icon.is_file():
+        command += ["-i", str(icon)]
+    command += [title, body]
+    try:
+        subprocess.Popen(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return True
+    except FileNotFoundError:
+        log.debug("未找到 notify-send，跳过桌面通知")
+        return False
+    except Exception as exc:
+        log.debug(f"发送桌面通知失败: {exc}")
+        return False
 
 
 def send_toast(
@@ -265,6 +319,14 @@ def send_toast(
     Returns:
         bool: 发送是否成功
     """
+    if IMPORT_SUCCESS is False and not IS_WINDOWS:
+        title_text = QApplication.translate("WindowsToast", title)
+        if isinstance(msg, str):
+            content = [QApplication.translate("WindowsToast", msg)]
+        else:
+            content = [QApplication.translate("WindowsToast", item) for item in msg]
+        return _send_linux_toast(title_text, content, app_name, icon_path)
+
     if IMPORT_SUCCESS is False:
         return True
     if template is not TemplateToast.NoneTemplate:

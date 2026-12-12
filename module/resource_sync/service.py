@@ -7,6 +7,7 @@ from enum import Enum
 import hashlib
 from pathlib import Path
 import shutil
+import sys
 from typing import Callable
 from urllib.parse import quote, urljoin
 
@@ -217,11 +218,14 @@ class ResourceSyncService:
         返回:
             按优先顺序排列的资源源对象列表。
         """
-        # 先根据用户偏好排列源名称，Auto 场景下优先走 Gitee 再回退 GitHub。
+        # 先根据用户偏好排列源名称。Linux 上 Auto 优先 GitHub：Gitee 的
+        # TLS 端点在部分网络环境中会握手失败，GitHub 失败时仍会回退 Gitee。
         if preferred_source == "GitHub":
             ordered_names = ["GitHub", "Gitee"]
         elif preferred_source == "Gitee":
             ordered_names = ["Gitee", "GitHub"]
+        elif sys.platform.startswith("linux"):
+            ordered_names = ["GitHub", "Gitee"]
         else:
             ordered_names = ["Gitee", "GitHub"]
         # 再过滤掉当前 sources 中未注册的条目，得到实际可用候选列表。

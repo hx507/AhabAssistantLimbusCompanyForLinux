@@ -86,7 +86,7 @@ Click [Releases](https://github.com/KIYI671/AhabAssistantLimbusCompany/releases)
 Because of the lack of technical power, I also engaged in GUI and used third-party OCR, so the file size is relatively
 large
 
-**Note**: The Release is based on the x86_64 architecture for Windows systems. It currently does not support Arm architecture (such as Apple M-series chips, Raspberry Pi, etc.), RISCV architecture, Mac systems, or Linux systems. If you need to run AALC on unsupported platforms, please refer to the **Run the source code** and **Build guide**. Contributions as a developer to submit PRs for multi-platform adaptation are also welcome. In the future, multi-platform Release version support may be added based on user demand.
+**Note**: The Release is based on the x86_64 architecture for Windows systems. It currently does not support Arm architecture (such as Apple M-series chips, Raspberry Pi, etc.), RISCV architecture, or Mac systems. Linux can run from source (gamescope is required for true background input); see **Linux support** below. Contributions as a developer to submit PRs for multi-platform adaptation are also welcome.
 
 ---
 
@@ -267,6 +267,50 @@ python main.py
 # Update
 git pull
 ```
+
+---
+
+## Linux support (experimental)
+
+The Linux build uses **gamescope** to give the game a nested X11 display. Input is injected inside that display with XTest, so it reaches the game without stealing desktop focus or moving the real mouse.
+
+### Requirements
+
+- Python 3.13 (uv recommended)
+- Steam + Proton
+- KDE Plasma Wayland (recommended) or X11
+- `gamescope`
+- Optional: `notify-send` (desktop notifications); image resource sync requires system `7z` (package name is usually `7zip` or `p7zip`)
+
+### Launch the game
+
+Set Steam launch options for Limbus Company. The **internal** resolution (`-W/-H`) must match AALC's window-size setting; the outer window (`-w/-h`) can be resized freely:
+
+```bash
+# 1080p
+gamescope -W 1920 -H 1080 -w 1920 -h 1080 -- %command%
+
+# 4K native (select 3840*2160 in AALC)
+gamescope -W 3840 -H 2160 -w 2560 -h 1440 -- %command%
+```
+
+Use matching `-w/-h` values (or `-f`) if you want the outer window at native resolution. AALC reads the actual client size; nothing is hardcoded to 1080p. If the game's current resolution differs from the configured one, AALC adopts the game resolution automatically.
+
+### Run
+
+```bash
+uv sync
+uv run main.py
+```
+
+### Linux differences
+
+- True background input requires gamescope/Xephyr. If the game runs directly on the desktop XWayland display, only foreground mode is available (the game window is focused before input).
+- Auto-update is disabled; use `git pull`.
+- Daily tasks use `systemd --user` timers; autostart uses `~/.config/autostart`.
+- Only the generic ADB simulator option is available (MuMu/BlueStacks remain Windows-only).
+- HDR detection and Windows toasts are Windows-only; Linux uses `notify-send`.
+- Screenshots use XGetImage for normal X11 windows and KWin ScreenShot2 for gamescope windows, normalized to the game's real client size.
 
 ---
 

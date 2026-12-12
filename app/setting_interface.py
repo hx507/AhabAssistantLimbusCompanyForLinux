@@ -1,4 +1,5 @@
 import datetime
+import sys
 
 from PySide6.QtCore import QT_TRANSLATE_NOOP, QPoint, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
@@ -191,11 +192,17 @@ class SettingInterface(QWidget):
             FIF.APPLICATION,
             QT_TRANSLATE_NOOP("ComboBoxSettingCard", "模拟器连接配置"),
             QT_TRANSLATE_NOOP("ComboBoxSettingCard", "选择使用的模拟器"),
-            texts={
-                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "MuMu模拟器(推荐)"): 0,
-                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "BlueStacks 5"): 1,
-                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "其他模拟器"): 10,
-            },
+            texts=(
+                {
+                    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "MuMu模拟器(推荐)"): 0,
+                    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "BlueStacks 5"): 1,
+                    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "其他模拟器"): 10,
+                }
+                if sys.platform == "win32"
+                else {
+                    QT_TRANSLATE_NOOP("ComboBoxSettingCard", "其他模拟器 (ADB)"): 10,
+                }
+            ),
             parent=self.simulator_setting_group,
         )
         self.bluestacks_instance_setting_card = PushSettingCardText(
@@ -647,9 +654,14 @@ class SettingInterface(QWidget):
         )
 
     def __onGamePathCardClicked(self):
-        game_path, _ = QFileDialog.getOpenFileName(self, "选择游戏路径", "", "Game Executable (LimbusCompany.exe)")
-        if not game_path or cfg.game_path == game_path or not game_path.endswith("LimbusCompany.exe"):
-            return
+        if sys.platform == "win32":
+            game_path, _ = QFileDialog.getOpenFileName(self, "选择游戏路径", "", "Game Executable (LimbusCompany.exe)")
+            if not game_path or cfg.game_path == game_path or not game_path.endswith("LimbusCompany.exe"):
+                return
+        else:
+            game_path, _ = QFileDialog.getOpenFileName(self, "选择游戏启动脚本（可选）", "", "All Files (*)")
+            if not game_path or cfg.game_path == game_path:
+                return
         cfg.set_value("game_path", game_path)
         self.game_path_card.setContent(game_path)
 
@@ -672,7 +684,7 @@ class SettingInterface(QWidget):
     def __onOpenLogsCardClicked(self):
         import os
 
-        os.startfile(os.path.abspath("./logs"))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath("./logs")))
 
     def __onScreenshotBenchmarkCardClicked(self):
         from module.automation.screenshot import ScreenShot
@@ -704,14 +716,29 @@ class SettingInterface(QWidget):
 
     def __onWinInputTypeChanged(self):
         input_type = cfg.get_value("win_input_type")
+        is_windows = sys.platform == "win32"
         if input_type == "background":
-            content = QT_TRANSLATE_NOOP(
-                "ComboBoxSettingCard",
-                "后台模式，游戏可以在后台运行，但是<font color=red>游戏不能处于最小化状态!!</font>",
+            content = (
+                QT_TRANSLATE_NOOP(
+                    "ComboBoxSettingCard",
+                    "后台模式，游戏可以在后台运行，但是<font color=red>游戏不能处于最小化状态!!</font>",
+                )
+                if is_windows
+                else QT_TRANSLATE_NOOP(
+                    "ComboBoxSettingCard",
+                    "后台模式：需要在 gamescope 中启动游戏，AALC 通过嵌套 X11 发送输入，不占用桌面焦点",
+                )
             )
             cfg.set_value("background_click", True)
         elif input_type == "foreground":
-            content = QT_TRANSLATE_NOOP("ComboBoxSettingCard", "前台模式，游戏必须在显示在最上方")
+            content = (
+                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "前台模式，游戏必须在显示在最上方")
+                if is_windows
+                else QT_TRANSLATE_NOOP(
+                    "ComboBoxSettingCard",
+                    "前台模式：输入前会激活游戏窗口（会抢占桌面焦点）。未使用 gamescope 时请选择此项",
+                )
+            )
             cfg.set_value("background_click", False)
         elif input_type == "window_move":
             content = QT_TRANSLATE_NOOP(

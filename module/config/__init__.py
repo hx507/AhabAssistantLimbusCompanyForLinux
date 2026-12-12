@@ -1,4 +1,5 @@
 import os
+import sys
 
 from module import (
     CONFIG_PATH,
@@ -10,8 +11,13 @@ from module import (
 )
 from module.config.config import Config, Theme_pack_list
 from module.config.config_typing import ConfigModel, TeamSetting
+from module.logger import log
 
 cfg = Config(VERSION_PATH, EXAMPLE_PATH, CONFIG_PATH)
+
+if sys.platform != "win32" and cfg.get_value("simulator", False) and cfg.get_value("simulator_type", 0) in (0, 1):
+    log.warning("Linux 不支持 MuMu/BlueStacks 模拟器，已切换为通用 ADB 模拟器")
+    cfg.set_value("simulator_type", 10)
 
 # 复制当前环境变量，以便在不修改原始环境变量的情况下进行后续操作
 cfg.env = os.environ.copy()

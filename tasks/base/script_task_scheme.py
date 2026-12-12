@@ -1,13 +1,19 @@
+# ruff: noqa: E402
 import platform
 import random
+import sys
 from datetime import datetime
 from threading import Event
 from time import sleep, time
 
-import win32api
-import win32con
 from playsound3 import playsound
 from PySide6.QtCore import QT_TRANSLATE_NOOP, QMutex, QThread
+
+IS_WINDOWS = sys.platform == "win32"
+
+if IS_WINDOWS:
+    import win32api
+    import win32con
 
 from app import mediator
 from app.windows_toast import TemplateToast, send_toast
@@ -175,6 +181,8 @@ def init_game():
 
 
 def _warn_if_game_monitor_hdr_enabled() -> None:
+    if not IS_WINDOWS:
+        return
     if cfg.simulator or not bool(cfg.get_value("experimental_hdr_warning", True)):
         return
 
@@ -209,6 +217,8 @@ def Resonate_with_Ahab():
 
 def _get_game_rendering_scale() -> int | None:
     """读取非模拟器模式下 Limbus 的渲染比例设置。"""
+    if not IS_WINDOWS:
+        return None
     try:
         import json
         import winreg
@@ -423,7 +433,7 @@ def script_task() -> None | int:
         Resonate_with_Ahab()
 
     should_exit_aalc = False
-    if platform.system() == "Windows":
+    if platform.system() in ("Windows", "Linux"):
         # 收尾动作可能主动关闭游戏或模拟器。先停止截图监控，避免设备消失
         # 被误判为断链并触发自动恢复，重新拉起刚关闭的模拟器。
         retry_monitor.stop()

@@ -1,16 +1,23 @@
+import sys
 import time
-from ctypes import windll
+from time import sleep
 
-import pyautogui
-import pywintypes
-import win32gui
-import win32ui
 from PIL import Image
 
 from module.config import cfg
 from module.game_and_screen import screen
 from module.logger import log
 from module.my_error.my_error import userStopError, withOutGameWinError
+
+IS_WINDOWS = sys.platform == "win32"
+
+if IS_WINDOWS:
+    from ctypes import windll
+
+    import pyautogui
+    import pywintypes
+    import win32gui
+    import win32ui
 
 
 class ScreenShot:
@@ -44,6 +51,15 @@ class ScreenShot:
             # 将窗口移动到屏幕可见区域，确保获取到完整的内容
             screen.handle.bring_window_into_view(not cfg.background_click)
 
+        if not IS_WINDOWS:
+            try:
+                return ScreenShot.take_screenshot_x11(gray)
+            except userStopError:
+                raise
+            except Exception as e:
+                log.debug(f"X11截图失败 {type(e).__name__}: {e}")
+                return None
+
         if cfg.background_click:
             try:
                 return ScreenShot.background_screenshot(gray)
@@ -62,6 +78,21 @@ class ScreenShot:
                     msg = f"pyautogui截图失败，错误信息：{e2}"
                     log.debug(msg)
                     return None
+
+    @staticmethod
+    def take_screenshot_x11(gray: bool = True) -> Image.Image:
+        """Capture the game window through X11 (works for XWayland and nested X)."""
+        if not screen.handle.is_window_valid():
+            raise withOutGameWinError("未找到游戏窗口，无法截图")
+        if screen.handle.isMinimized:
+            screen.handle.restore()
+            sleep(0.5)
+        image = screen.handle.capture()
+        if image is None:
+            raise withOutGameWinError("X11截图返回空图像")
+        if gray:
+            image = image.convert("L")
+        return image
 
     @staticmethod
     def take_screenshot_gdi(gray: bool = True) -> Image.Image:

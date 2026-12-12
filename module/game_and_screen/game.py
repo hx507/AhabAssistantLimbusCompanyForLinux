@@ -1,12 +1,21 @@
 import os
+import shutil
+import subprocess
+import sys
 import webbrowser
 from time import sleep, time
 
 import psutil
-import win32gui
 
 from module.config import cfg
+from utils.process_utils import game_process_matches, iter_game_processes
 from utils.singletonmeta import SingletonMeta
+
+IS_WINDOWS = sys.platform == "win32"
+IS_LINUX = sys.platform.startswith("linux")
+
+if IS_WINDOWS:
+    import win32gui
 
 
 class Game(metaclass=SingletonMeta):
@@ -19,30 +28,47 @@ class Game(metaclass=SingletonMeta):
         self.last_check_time = None
         self.check_in_short_time = 0
 
-    def check_game_alive(self):
-        """检查游戏是否存活：进程与主窗口都在才算存活。
+    def _find_linux_process(self):
+        yield from iter_game_processes(self.process_name)
 
-        仅有进程不等于游戏正常——崩溃残留的"僵尸进程"没有窗口，
-        会骗过启动逻辑导致永远无法真正重启，这里顺手清理。
-        刚启动的游戏还没来得及创建窗口，给宽限期避免误杀。
-        """
-        for proc in psutil.process_iter(["name", "pid"]):
+    def check_game_alive(self):
+        """检查游戏是否存活：进程与主窗口都在才算存活。"""
+        if IS_LINUX:
+            return self._check_game_alive_linux()
+
+        for proc in psutil.process_iter(["name", "pid", "cmdline"]):
             try:
-                # 获取进程的可执行文件名（如 "notepad.exe"）
-                proc_name = proc.info["name"]
-                # 精确匹配进程名（区分大小写，取决于系统）
-                if self.process_name in proc_name:
+                if game_process_matches(proc, self.process_name, proc.info):
                     if win32gui.FindWindow("UnityWndClass", cfg.game_title_name):
                         self.log.debug(f"游戏已启动：{self.process_name}，进程ID：{proc.pid}")
                         return True
                     if time() - proc.create_time() < 180:
-                        # 正在启动的游戏进程窗口尚未创建，视为存活
                         return True
-                    # 进程在但窗口长期缺失 = 僵尸进程，清理后以便重新启动
                     self.log.warning(f"发现无窗口的僵尸游戏进程 {proc.pid}，正在清理")
                     psutil.Process(proc.pid).kill()
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-                # 忽略已终止、无权限或僵尸进程
+                continue
+        return False
+
+    def _check_game_alive_linux(self) -> bool:
+        candidates = list(self._find_linux_process())
+        if not candidates:
+            return False
+        try:
+            from module.game_and_screen import screen
+
+            if screen.handle.hwnd:
+                self.log.debug(f"游戏已启动：{self.process_name}")
+                return True
+        except Exception:
+            pass
+        for proc in candidates:
+            try:
+                if time() - proc.create_time() < 180:
+                    return True
+                self.log.warning(f"发现无窗口的僵尸游戏进程 {proc.pid}，正在清理")
+                proc.kill()
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 continue
         return False
 
@@ -62,12 +88,14 @@ class Game(metaclass=SingletonMeta):
             else:
                 return True
 
+        if IS_LINUX:
+            return self._start_game_linux()
+
         if not os.path.exists(self.game_path):
             self.log.error(f"游戏路径不存在：{self.game_path}，使用steam命令启动...")
             self.game_path_exists = False
 
         try:
-            # 调用系统打开该 URL（会触发 Steam 启动游戏）
             webbrowser.open(self.game_url)
             self.log.info("使用steam命令启动游戏")
             sleep(5)
@@ -78,3 +106,36 @@ class Game(metaclass=SingletonMeta):
         except Exception as e:
             self.log.error(f"启动游戏时发生错误：{e}")
         return False
+
+    def _start_game_linux(self) -> bool:
+        steam = shutil.which("steam")
+        try:
+            if steam:
+                subprocess.Popen(
+                    [steam, "-applaunch", "1973530"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                self.log.info("使用 Steam 启动 Limbus Company")
+            else:
+                webbrowser.open(self.game_url)
+                self.log.info("使用 steam:// 链接启动 Limbus Company")
+        except Exception as exc:
+            self.log.error(f"启动游戏时发生错误：{exc}")
+            return False
+        sleep(5)
+        if not self.check_game_alive():
+            # A user-configured Linux wrapper (for example gamescope) is also
+            # supported; only fall back to it when the Steam URL did nothing.
+            path = os.path.expanduser(self.game_path or "")
+            if path and os.path.isfile(path):
+                try:
+                    subprocess.Popen([path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True)
+                    self.log.info(f"游戏启动：{path}")
+                except Exception as exc:
+                    self.log.error(f"通过配置路径启动游戏失败：{exc}")
+            else:
+                self.game_path_exists = False
+        return True

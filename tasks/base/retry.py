@@ -14,6 +14,7 @@ from module.automation import auto
 from module.config import cfg
 from module.game_and_screen import screen
 from module.logger import log
+from utils.process_utils import iter_game_processes
 from utils.utils import check_game_running
 
 _last_title_screen_tap_time = 0.0
@@ -79,15 +80,8 @@ def click_title_screen_safely() -> None:
 
 
 def _game_processes():
-    """遍历名字含 cfg.game_process_name 的进程（与下面的退出等待同一判据）。"""
-    for proc in psutil.process_iter(["name"]):
-        try:
-            proc_name = proc.info["name"] or ""
-            if proc_name and cfg.game_process_name.lower() in proc_name.lower():
-                yield proc
-        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-            continue
-
+    """遍历真正的游戏进程（排除 Steam/Proton 启动器）。"""
+    yield from iter_game_processes(cfg.game_process_name)
 
 def _alive_game_processes(procs):
     """过滤掉已退出/僵尸的进程对象（psutil 的状态查询本身也会抛异常）。"""

@@ -1,6 +1,8 @@
+# ruff: noqa: E402
 import base64
 import os
 import subprocess
+import sys
 import tempfile
 from datetime import datetime, time, timedelta
 from time import sleep
@@ -8,10 +10,15 @@ from zoneinfo import ZoneInfo  # Python 3.9+ 内置模块
 
 import cv2
 import numpy as np
-import win32crypt
+
+IS_WINDOWS = sys.platform == "win32"
+
+if IS_WINDOWS:
+    import win32crypt
 
 from module.config import cfg
 from module.logger import log
+from utils.process_utils import game_process_matches, iter_game_processes
 
 
 def get_day_of_week():
@@ -130,10 +137,13 @@ def check_teams_order(lst):
 
 
 def encrypt_string(text: str, entropy: bytes = b"AALC") -> str:
-    """使用当前Windows用户凭据加密字符串"""
+    """使用当前用户凭据加密字符串（Windows DPAPI，Linux 使用本地 Base64 包装）"""
 
     if not text:
         return ""
+
+    if not IS_WINDOWS:
+        return "linux:" + base64.b64encode(text.encode("utf-8")).decode("utf-8")
 
     # 转换为字节
     data = text.encode("utf-8")
@@ -152,9 +162,17 @@ def encrypt_string(text: str, entropy: bytes = b"AALC") -> str:
 
 
 def decrypt_string(encrypted_b64: str, entropy: bytes = b"AALC") -> str:
-    """使用当前Windows用户凭据解密字符串"""
+    """使用当前用户凭据解密字符串（Windows DPAPI，Linux 使用本地 Base64 包装）"""
     if not encrypted_b64:
         return ""
+
+    if not IS_WINDOWS:
+        if encrypted_b64.startswith("linux:"):
+            try:
+                return base64.b64decode(encrypted_b64[6:]).decode("utf-8")
+            except Exception:
+                return encrypted_b64
+        return encrypted_b64
 
     if len(encrypted_b64) % 4 != 0:
         return encrypted_b64
@@ -205,22 +223,15 @@ def check_game_running() -> bool:
 
     if _game_pid_cache is not None:
         try:
-            if cfg.game_process_name in psutil.Process(_game_pid_cache).name():
+            proc = psutil.Process(_game_pid_cache)
+            if game_process_matches(proc, cfg.game_process_name):
                 return True
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass  # 回退到完整扫描
 
-    for proc in psutil.process_iter(["name"]):
-        try:
-            # 获取进程的可执行文件名（如 "notepad.exe"）
-            proc_name = proc.info["name"]
-            # 精确匹配进程名（区分大小写，取决于系统）
-            if cfg.game_process_name in proc_name:
-                _game_pid_cache = proc.pid
-                return True
-        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-            # 忽略已终止、无权限或僵尸进程
-            continue
+    for proc in iter_game_processes(cfg.game_process_name):
+        _game_pid_cache = proc.pid
+        return True
 
     _game_pid_cache = None
     return False
@@ -230,6 +241,14 @@ def run_as_user(command: list[str], timeout: int = 30):
     """
     使用任务计划程序以当前用户身份运行命令，优化了路径转义和阻塞处理。
     """
+    if os.name != "nt":
+        try:
+            subprocess.Popen(command, start_new_session=True)
+            return True
+        except Exception as exc:
+            log.warning(f"启动命令失败: {exc}")
+            return False
+
     task_name = "TempNonAdminTask"
     bat_path = None
     vbs_path = None

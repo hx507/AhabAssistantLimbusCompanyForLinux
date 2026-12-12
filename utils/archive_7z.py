@@ -12,7 +12,7 @@ SEVEN_ZIP_EXECUTABLE_RELATIVE_PATH = Path("assets/binary/7za.exe")
 # 基于 utils 目录反推项目根目录，便于在工作目录变化时稳定定位内置工具。
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # 当内置工具不存在时，按现有 scripts/build.py 的思路回退到系统命令。
-SYSTEM_SEVEN_ZIP_COMMAND_CANDIDATES = ("7z", "7za")
+SYSTEM_SEVEN_ZIP_COMMAND_CANDIDATES = ("7z", "7za", "7zr")
 
 
 def _resolve_7z_executable() -> str:
@@ -23,27 +23,26 @@ def _resolve_7z_executable() -> str:
     """
     candidate_paths: list[Path] = []
 
-    # 第一步：打包版本优先查找 exe 旁边的内置 7za.exe。
-    if getattr(sys, "frozen", False):
-        candidate_paths.append(Path(sys.executable).resolve().parent / SEVEN_ZIP_EXECUTABLE_RELATIVE_PATH)
+    # Windows 打包/源码运行优先使用内置的 Windows 版 7za.exe。
+    # Linux 上该文件是 Windows PE，不能直接执行，必须使用系统 7z。
+    if sys.platform == "win32":
+        if getattr(sys, "frozen", False):
+            candidate_paths.append(Path(sys.executable).resolve().parent / SEVEN_ZIP_EXECUTABLE_RELATIVE_PATH)
+        candidate_paths.append(PROJECT_ROOT / SEVEN_ZIP_EXECUTABLE_RELATIVE_PATH)
+        for candidate_path in candidate_paths:
+            resolved_path = candidate_path.resolve()
+            if resolved_path.is_file():
+                return str(resolved_path)
 
-    # 第二步：源码运行时回退到仓库内的 assets/binary/7za.exe。
-    candidate_paths.append(PROJECT_ROOT / SEVEN_ZIP_EXECUTABLE_RELATIVE_PATH)
-
-    for candidate_path in candidate_paths:
-        resolved_path = candidate_path.resolve()
-        if resolved_path.is_file():
-            return str(resolved_path)
-
-    # 第三步：若项目内置工具不存在，则回退到系统 PATH 中的 7z/7za 命令。
+    # Linux/macOS：使用 PATH 中的系统 7z。Linux 上也允许 7za/7zr。
     for command_name in SYSTEM_SEVEN_ZIP_COMMAND_CANDIDATES:
         executable_path = shutil.which(command_name)
         if executable_path:
             return executable_path
 
-    candidate_text = "；".join(str(path.resolve()) for path in candidate_paths)
+    candidate_text = "；".join(str(path.resolve()) for path in candidate_paths) or "（当前平台不使用内置 exe）"
     raise FileNotFoundError(
-        "未找到可用的 7z 工具，请检查项目内置 7za.exe 或系统 PATH。\n"
+        "未找到可用的 7z 工具，请安装系统 7-Zip（Linux 软件包通常为 7zip 或 p7zip）。\n"
         f"已检查内置路径: {candidate_text}\n"
         f"已尝试系统命令: {', '.join(SYSTEM_SEVEN_ZIP_COMMAND_CANDIDATES)}"
     )
@@ -107,7 +106,8 @@ def create_7z_archive(source_dir: Path, output_archive_path: Path) -> Path:
         output_archive_path.unlink()
 
     # 第三步：使用当前目录下的 .\* 作为输入，保证包内路径从资源目录根开始计算。
-    _run_7z_command(["a", "-t7z", str(output_archive_path.resolve()), ".\\*"], cwd=source_dir)
+    source_pattern = ".\\*" if sys.platform == "win32" else "*"
+    _run_7z_command(["a", "-t7z", str(output_archive_path.resolve()), source_pattern], cwd=source_dir)
     return output_archive_path
 
 

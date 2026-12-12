@@ -78,7 +78,7 @@
 
 因为技术力不足，还搞了GUI和使用第三方OCR，所以导致文件比较大
 
-**注意**：Release基于x86_64架构，Windows系统。对于Arm架构（如苹果M系列芯片，树莓派等），RISCV架构和Mac系统，Linux系统暂不支持。如果需要在非支持的平台上运行AALC请参考**源码运行**和**构建指南**章节进行操作。也欢迎作为开发者提交PR进行多平台适配。未来根据用户需求也许会添加多平台的Release版本支持。
+**注意**：Release基于x86_64架构，Windows系统。对于Arm架构（如苹果M系列芯片，树莓派等），RISCV架构和Mac系统暂不支持。Linux 可通过源码运行（需要 gamescope 提供嵌套 X11 以实现后台输入），详见下方 **Linux 支持** 章节。也欢迎作为开发者提交PR进行多平台适配。
 
 ---
 
@@ -243,6 +243,56 @@ python main.py
 # 更新
 git pull
 ```
+
+---
+
+## Linux 支持（实验性）
+
+Linux 版本通过 `gamescope` 的嵌套 X11 实现真正的后台输入，不会抢占桌面焦点，也不会移动真实鼠标。
+
+### 环境要求
+
+- Python 3.13（推荐使用 [uv](https://docs.astral.sh/uv/)）
+- Steam + Proton（Limbus Company 为 Windows 游戏）
+- KDE Plasma Wayland（推荐）或 X11
+- `gamescope`
+- 可选：`notify-send`（桌面通知）；图片资源同步需要系统 `7z`（Linux 包名通常为 `7zip` 或 `p7zip`）
+
+### 启动游戏
+
+在 Steam 中为 Limbus Company 设置启动选项。**内部分辨率**（`-W/-H`）必须与 AALC 的“窗口大小”设置一致；外层窗口（`-w/-h`）可以随意缩放：
+
+```bash
+# 1080p
+gamescope -W 1920 -H 1080 -w 1920 -h 1080 -- %command%
+
+# 显示器原生 4K（AALC 窗口大小请选择 3840*2160）
+gamescope -W 3840 -H 2160 -w 2560 -h 1440 -- %command%
+```
+
+如果希望外层窗口也使用原生分辨率，把 `-w/-h` 改成与 `-W/-H` 相同即可；也可以使用 `-f` 全屏。AALC 会自动读取游戏的实际客户区大小，不写死 1920×1080。
+
+### 运行
+
+```bash
+uv sync
+uv run main.py
+
+# 或者
+pip install -r requirements.txt
+python main.py
+```
+
+首次运行时，如果检测到 gamescope 内部分辨率与 AALC 设置不同，AALC 会自动采用游戏当前分辨率并在日志中提示。也可以在设置界面手动选择“窗口大小”。
+
+### Linux 下的行为差异
+
+- **后台模式**需要 gamescope/Xephyr 等嵌套 X11。游戏直接运行在桌面 XWayland 时，只能使用前台模式（输入前会激活游戏窗口）。
+- 自动更新在 Linux 上禁用，请使用 `git pull` 更新。
+- 每日任务使用 `systemd --user` 定时器；开机自启使用 `~/.config/autostart`。
+- 模拟器模式仅保留通用 ADB（MuMu/BlueStacks 仍为 Windows 专用）。
+- HDR 检测与 Windows 通知为 Windows 专用；Linux 使用 `notify-send`。
+- 截图：普通 X11 窗口使用 XGetImage；gamescope 窗口通过 KWin ScreenShot2 捕获并按游戏实际分辨率归一化。
 
 ---
 
