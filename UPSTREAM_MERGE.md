@@ -64,7 +64,9 @@ Important invariants:
   `except Exception` recovery blocks cannot swallow a manual stop and restart
   the loop. Keep an explicit `except userStopError: raise` where a broad catch
   is unavoidable, and keep `wait_pause()` in `take_screenshot` so pause also
-  works while the worker is between input actions.
+  works while the worker is between input actions. Do not reintroduce bare
+  `except:` in task loops: it catches `BaseException` and would swallow the
+  stop; use `except Exception:` for OCR/parse recovery.
 - Named-team selection on Linux must keep the `mouse_scroll_at` wheel path in
   `select_battle_team`. The team list is a small scroll container; XTest swipe
   gestures under gamescope are flaky and can overshoot `编队#N`, while the wheel
