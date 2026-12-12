@@ -531,7 +531,10 @@ class SimulatorControl(AbstractInput):
         """
         pause_identity = False
         while self.is_pause:
-            if pause_identity is not False:
+            from module.automation.automation import raise_if_stop_requested
+
+            raise_if_stop_requested()
+            if not pause_identity:
                 log.info("AALC 已暂停")
                 pause_identity = True
             sleep(1)

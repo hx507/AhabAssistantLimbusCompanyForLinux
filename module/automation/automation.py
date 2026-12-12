@@ -375,6 +375,8 @@ class Automation(metaclass=SingletonMeta):
         start_time = time.time()
         screenshot_interval_time = interval if interval is not None else (cfg.screenshot_interval or 0.85)
         while True:
+            # 暂停在输入点之外也要生效；wait_pause 同时会检查停止请求。
+            self.wait_pause()
             raise_if_stop_requested()
             try:
                 if time.time() - self.last_screenshot_time < screenshot_interval_time:

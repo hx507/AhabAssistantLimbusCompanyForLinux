@@ -100,8 +100,13 @@ class unableToFindTeamError(Exception):
         return self.errorInfo
 
 
-class userStopError(Exception):
-    """用户主动终止，不算错误，但要保持队列"""
+class userStopError(BaseException):
+    """用户主动终止，不算错误，但要保持队列。
+
+    继承 BaseException 而不是 Exception：任务代码里大量 ``except Exception``
+    用于错误恢复，不能把用户主动停止吞掉并继续下一轮任务。需要显式处理的
+    位置仍可写 ``except userStopError``。
+    """
 
     def __init__(self, ErrorInfo):
         super().__init__(ErrorInfo)

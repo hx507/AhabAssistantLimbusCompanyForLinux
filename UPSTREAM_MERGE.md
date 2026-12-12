@@ -60,6 +60,11 @@ Important invariants:
   game window is gone can freeze AALC in a screenshot-failure loop. Manual stop
   also runs the configured after-completion actions (exit game / exit AALC) in a
   background thread.
+- `userStopError` intentionally inherits `BaseException`, so task-level
+  `except Exception` recovery blocks cannot swallow a manual stop and restart
+  the loop. Keep an explicit `except userStopError: raise` where a broad catch
+  is unavoidable, and keep `wait_pause()` in `take_screenshot` so pause also
+  works while the worker is between input actions.
 - Named-team selection on Linux must keep the `mouse_scroll_at` wheel path in
   `select_battle_team`. The team list is a small scroll container; XTest swipe
   gestures under gamescope are flaky and can overshoot `编队#N`, while the wheel
