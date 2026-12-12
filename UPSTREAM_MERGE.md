@@ -45,7 +45,9 @@ Important invariants:
   upstream matching is first-match-by-list-order. The fork's local example sets
   `spring` / `琢春` / `切琢` to `10` so both the original and rerun are
   prioritized; the upstream contribution branch keeps upstream's `-4` default.
-  Do not include the fork's weight change in the upstream PR.
+  This `10` is **temporary for the current event** (about 25 days, ending around
+  2027-01-06); restore all three to `-4` after the event. Do not include the
+  fork's weight change in the upstream PR.
 - Upstream contributions keep upstream's first-match matcher. For a regular
   rerun, reuse the original normal key and only swap the cover; do not port
   fork-only matcher or ordering changes. See `UPSTREAM_CONTRIBUTIONS.md`.

@@ -69,8 +69,10 @@ Treated as a regular rerun:
 
 The fork's local `theme_pack_list.yaml` and
 `assets/config/theme_pack_list.example.yaml` use `10` because the user wants
-both the original and rerun prioritized. That weight change is fork-only; do
-not add it to the upstream PR.
+both the original and rerun prioritized. This is **temporary for the current
+event** (about 25 days, ending around 2027-01-06); restore `spring`, `琢春`,
+and `切琢` to `-4` afterwards. The weight change is fork-only; do not add it to
+the upstream PR.
 
 Branch:
 
