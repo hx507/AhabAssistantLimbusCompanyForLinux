@@ -96,9 +96,9 @@ Review link:
 
 <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/a742895...feat/spring-cultivation-bokgak>
 
-The earlier `fix/tyrannical-pride-keyword` branch and the hard-first/separate-key
-experiment are not part of this change. The branch may still exist in the fork
-for reference, but it is not a prerequisite.
+The earlier hard-first/separate-key experiment was dropped. Spring Cultivation
+BokGak follows the regular rerun pattern, so no separate key or collision-fix
+branch is needed.
 
 ## Checks
 
