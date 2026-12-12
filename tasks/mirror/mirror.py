@@ -23,7 +23,7 @@ from tasks.battle import battle
 from tasks.battle.battle import DefenseForSoloState
 from tasks.event import event_handling
 from tasks.mirror.get_floor import get_floor
-from tasks.mirror.in_shop import Shop
+from tasks.mirror.in_shop import Shop, click_leave_shop_confirm
 from tasks.mirror.reward_card import get_reward_card
 from tasks.mirror.search_road import (
     MirrorMap,
@@ -1108,7 +1108,7 @@ class Mirror:
             if ocr_result:
                 auto.mouse_click((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
                 sleep(1)
-                if auto.click_element("mirror/shop/leave_shop_confirm_assets.png", take_screenshot=True):
+                if click_leave_shop_confirm(take_screenshot=True):
                     break
         for _ in range(5):
             auto.click_element("mirror/road_in_mir/ego_gift_get_confirm_assets.png", take_screenshot=True)
@@ -1121,7 +1121,7 @@ class Mirror:
             if ocr_result:
                 auto.mouse_click((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
                 sleep(1)
-                if auto.click_element("mirror/shop/leave_shop_confirm_assets.png", take_screenshot=True):
+                if click_leave_shop_confirm(take_screenshot=True):
                     return
 
     def select_mirror_team(self):

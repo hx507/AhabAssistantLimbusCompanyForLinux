@@ -13,6 +13,34 @@ from tasks.mirror import fusion_result, must_be_abandoned, must_purchase
 from utils.image_utils import ImageUtils
 
 
+def click_leave_shop_confirm(take_screenshot: bool = False) -> bool:
+    """点击离开商店/选择饰品的确认按钮。
+
+    旧版模板 ``leave_shop_confirm_assets.png`` 是黑底浅色对勾，当前游戏 UI 是
+    浅色按钮 + 深色对勾，模板匹配会长期停留在低相似度。这里保留模板优先，
+    失败后用 OCR 在弹窗区域寻找“确认/Confirm”，再退回弹窗确认按钮的相对位置。
+    """
+    if auto.click_element("mirror/shop/leave_shop_confirm_assets.png", take_screenshot=take_screenshot):
+        return True
+    if take_screenshot or auto.screenshot is None:
+        if auto.take_screenshot() is None:
+            return False
+    width, height = auto.screenshot.size
+    # 弹窗大致位于屏幕中央；限制 OCR 区域，避免匹配到商店里的其他按钮。
+    crop = (int(width * 0.25), int(height * 0.15), int(width * 0.80), int(height * 0.75))
+    # 不依赖当前语言状态，直接同时查找中英文按钮文本。
+    confirm = auto.find_text_element(["确认", "Confirm"], my_crop=crop)
+    if confirm:
+        auto.mouse_click(confirm[0] + crop[0], confirm[1] + crop[1])
+        return True
+    cancel = auto.find_text_element(["取消", "Cancel"], my_crop=crop)
+    if cancel:
+        # 确认按钮在取消按钮右侧；偏移约为屏幕宽度的 19.5%，与该 16:9 弹窗布局一致。
+        auto.mouse_click(cancel[0] + crop[0] + int(width * 0.195), cancel[1] + crop[1])
+        return True
+    return False
+
+
 class Shop:
     def __init__(self, team_setting: TeamSetting):
         self.system = all_systems[team_setting.team_system]  # 队伍体系
@@ -1417,7 +1445,7 @@ class Shop:
                     raise self.RestartGame()
                 if auto.find_element("mirror/road_in_mir/legend_assets.png"):
                     break
-                if auto.click_element("mirror/shop/leave_shop_confirm_assets.png"):
+                if click_leave_shop_confirm():
                     continue
                 if auto.click_element("mirror/shop/leave_assets.png"):
                     sleep(1)

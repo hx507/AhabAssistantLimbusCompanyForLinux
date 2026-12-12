@@ -97,6 +97,8 @@ class LinuxInput(AbstractInput):
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(x, y))
+            # Unity needs one frame of hover before accepting a click on modal buttons.
+            sleep(0.12)
             for _ in range(max(1, int(times))):
                 self.handle.xtest_button(_BUTTON_LEFT, True)
                 sleep(0.03)
@@ -138,6 +140,7 @@ class LinuxInput(AbstractInput):
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(x, y))
+            sleep(0.12)
             self.handle.xtest_button(_BUTTON_LEFT, True)
         else:
             self.set_active()
@@ -206,6 +209,7 @@ class LinuxInput(AbstractInput):
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(center_x, center_y))
+            sleep(0.12)
             button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
             for _ in range(max(1, abs(int(direction)))):
                 self.handle.xtest_button(button, True)
