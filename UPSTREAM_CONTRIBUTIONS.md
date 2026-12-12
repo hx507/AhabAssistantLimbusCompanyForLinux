@@ -103,9 +103,19 @@ The feature commit is stacked on the fix and adds:
 
 If the fix PR is merged first, rebase `feat/spring-cultivation-bokgak` onto
 `upstream/main`; only the feature commit remains. If both are submitted
-together, open the fix PR first and stack the feature PR on it. Not pushed and
-no PR while this note was written. The branches live in the main repo; the
-worktree at `/tmp/opencode/aalc-upstream-bokgak` is temporary.
+together, open the fix PR first and stack the feature PR on it. The branches
+are pushed to the fork for review; no PR has been opened. The branches live in
+the main repo; the worktree at `/tmp/opencode/aalc-upstream-bokgak` is
+temporary.
+
+Review links:
+
+- Feature-only:
+  <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/b26d518...feat/spring-cultivation-bokgak>
+- Fix + feature:
+  <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/a742895...feat/spring-cultivation-bokgak>
+- Collision fix only:
+  <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/a742895...fix/tyrannical-pride-keyword>
 
 The collision fix is separate because it is valid on its own: under hard-first
 or longest-keyword matching, `pride` also matches the normal **Vain Pride**
