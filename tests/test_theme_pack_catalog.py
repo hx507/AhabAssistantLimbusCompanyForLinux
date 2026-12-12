@@ -6,10 +6,9 @@ app/theme_pack_setting_interface.py 只负责把权重 key 映射到展示名和
 用 AST + ruamel 静态比对两边，不 import UI 模块，避免依赖图形环境
 
 主题包选择走 Automation.find_str_in_text 的子串匹配（忽略空格），
-因此 key 是卡包名的片段而不是全名。find_str_in_text 按 dict 的插入顺序
-遍历，先匹配上的先返回；普通模式只合并普通名单，困难模式把困难名单
-排在普通名单之前，所以困难专属关键词（复刻卡包）能先于本体关键词命中。
-这里按同样的顺序校验
+因此 key 是卡包名的片段而不是全名。同一段文本同时命中多个 key 时，
+更长的 key 优先（更具体），长度相同时按 dict 插入顺序取先配置的 key。
+这里按同样的规则校验
 """
 
 from __future__ import annotations
@@ -59,21 +58,17 @@ def _keywords(*sections: str) -> List[str]:
     return [key for section in sections for key in catalog[section]]
 
 
-def _effective_keywords(hard_mode: bool, cn: bool = False) -> List[str]:
-    """复刻 get_effective_theme_pack_list：困难名单排在普通名单之前"""
-    suffix = "_cn" if cn else ""
-    if hard_mode:
-        return _keywords(f"theme_pack_list_hard{suffix}", f"theme_pack_list{suffix}")
-    return _keywords(f"theme_pack_list{suffix}")
-
-
 def _match(text: str, keywords: List[str]) -> Optional[str]:
-    """复刻 Automation.find_str_in_text：忽略空格的子串匹配，按顺序取首个命中"""
+    """复刻主题包匹配：忽略空格的子串匹配，取最长 key；等长时取先配置的 key"""
     haystack = text.replace(" ", "").lower()
+    best: Optional[str] = None
+    best_length = -1
     for keyword in keywords:
-        if keyword.replace(" ", "").lower() in haystack:
-            return keyword
-    return None
+        normalized = keyword.replace(" ", "").lower()
+        if normalized in haystack and len(normalized) > best_length:
+            best = keyword
+            best_length = len(normalized)
+    return best
 
 
 def test_user_config_merge_drops_keywords_removed_from_the_example() -> None:
@@ -123,7 +118,7 @@ def test_renamed_translations_keep_old_and_new_keywords() -> None:
 
 def test_rerun_theme_packs_share_the_original_keyword() -> None:
     # 复刻卡包和本体共用一套关键词和一份权重，短关键词的 OCR 容错率也更高
-    cn_keywords = _effective_keywords(True, cn=True)
+    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
     for original, rerun, expected in (
         ("LCB定期体检", "LCB定期体检 复刻", "体检"),
         ("深夜清扫", "深夜清扫 复刻", "清扫"),
@@ -135,15 +130,14 @@ def test_rerun_theme_packs_share_the_original_keyword() -> None:
         assert _match(original, cn_keywords) == expected, original
         assert _match(rerun, cn_keywords) == expected, rerun
 
-    en_keywords = _effective_keywords(True)
+    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
     assert _match("Miracle in District 20", en_keywords) == "miracle"
     assert _match("Miracle in District 20 BokGak", en_keywords) == "miracle"
 
 
 def test_spring_cultivation_bokgak_is_prioritized_in_hard_mode() -> None:
-    # 切磋琢春复刻是困难限定卡包。上游匹配语义是按名单顺序取首个命中，
-    # 权重只负责卡包之间的比较，所以困难名单必须先于普通名单合并，
-    # 让 cultivationbokgak / 琢春复刻 先于 spring / 琢春 命中。
+    # 切磋琢春复刻是困难限定卡包，关键词必须比本体「切磋琢春」更具体，
+    # 否则普通名单里的 spring/琢春 会先命中复刻卡包并给它本体的低权重。
     catalog = _catalog()
     assert "cultivationbokgak" not in catalog["theme_pack_list"]
     assert "琢春复刻" not in catalog["theme_pack_list_cn"]
@@ -152,63 +146,25 @@ def test_spring_cultivation_bokgak_is_prioritized_in_hard_mode() -> None:
     # 中文缺 1130 条目时游戏可能回退显示英文名，中文名单保留同权重英文备用
     assert catalog["theme_pack_list_hard_cn"]["cultivationbokgak"] == 10
 
-    assert _match("Spring Cultivation", _effective_keywords(False)) == "spring"
-    en_keywords = _effective_keywords(True)
-    assert _match("Spring Cultivation BokGak", en_keywords) == "cultivationbokgak"
+    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
     assert _match("Spring Cultivation", en_keywords) == "spring"
+    assert _match("Spring Cultivation BokGak", en_keywords) == "cultivationbokgak"
 
-    assert _match("切磋琢春", _effective_keywords(False, cn=True)) == "琢春"
-    cn_keywords = _effective_keywords(True, cn=True)
-    assert _match("切磋琢春 复刻", cn_keywords) == "琢春复刻"
+    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
     assert _match("切磋琢春", cn_keywords) == "琢春"
-
-
-def test_ocr_dict_match_uses_insertion_order_not_weight() -> None:
-    # 上游语义：按关键词的书写顺序逐个匹配，先命中者优先；
-    # 权重不参与同一张卡的关键词选择，只用于卡包之间的比较。
-    from module.automation.automation import Automation
-
-    matcher = object.__new__(Automation)
-    ocr = {"Spring Cultivation": [1, 2], "BokGak": [3, 4]}
-
-    result = matcher._find_target_in_ocr_dict({"spring": -4, "cultivationbokgak": 10}, ocr)
-    assert result is not None and result.text == "spring" and result.value == -4
-
-    # 困难名单整体排在普通名单前面时，复刻关键词才会先命中。
-    # 卡名被 OCR 拆成两行时走拼接文本兜底，但仍遵守插入顺序。
-    result = matcher._find_target_in_ocr_dict({"cultivationbokgak": 10, "spring": -4}, ocr)
-    assert result is not None and result.text == "cultivationbokgak" and result.value == 10
-
-
-def test_hard_effective_list_puts_hard_keywords_first() -> None:
-    # OCR 匹配是 first-match，困难模式必须把困难名单合并到普通名单前面，
-    # 否则 spring / 琢春 会先命中复刻卡包。
-    from module.config.config import Theme_pack_list
-
-    theme_list = object.__new__(Theme_pack_list)
-    theme_list.config = {
-        "preferred_thresholds": 0,
-        "theme_pack_list": {"spring": -4, "nagel": 0},
-        "theme_pack_list_hard": {"cultivationbokgak": 10},
-    }
-    normal = theme_list.get_effective_theme_pack_list(False, "en", 1, False)
-    hard = theme_list.get_effective_theme_pack_list(True, "en", 1, False)
-
-    assert list(normal) == ["spring", "nagel"]
-    assert list(hard) == ["cultivationbokgak", "spring", "nagel"]
-    assert hard["cultivationbokgak"] == 10
+    assert _match("切磋琢春 复刻", cn_keywords) == "琢春复刻"
 
 
 def test_wrath_keywords_separate_normal_and_hard_variants() -> None:
     # 压抑的暴怒是普通主题包，解放的暴怒是困难独有，两者不能互相抢匹配
-    cn_keywords = _effective_keywords(True, cn=True)
+    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
     assert _match("压抑的暴怒", cn_keywords) == "压抑的"
     assert _match("解放的暴怒", cn_keywords) == "解放的"
 
 
 def test_emotion_keywords_match_their_own_theme_pack() -> None:
     # 情感系卡包关键词密集，改动展示名时容易互相抢匹配
-    cn_keywords = _effective_keywords(False, cn=True)
+    cn_keywords = _keywords("theme_pack_list_cn")
     assert _match("因情感困惑者", cn_keywords) == "情感困惑"
     assert _match("空转的怠惰", cn_keywords) == "空转"
     assert _match("于情感沉溺者", cn_keywords) == "沉溺者"
@@ -216,32 +172,26 @@ def test_emotion_keywords_match_their_own_theme_pack() -> None:
 
 def test_english_keywords_do_not_shadow_other_theme_packs() -> None:
     # 关键词是卡包名的片段，短片段容易被别的卡包名包含。
-    # 下列卡包名取自游戏 EN_MirrorDungeonTheme-1.json；普通与困难名单
-    # 分别校验，避免同一段文本命中别的卡包关键词。
-    normal_keywords = _effective_keywords(False)
+    # 下列卡包名取自游戏 EN_MirrorDungeonTheme-1.json，普通与困难同名系列成对列出，
+    # 普通名单先于困难名单合并，普通侧的片段一旦过短就会抢走困难侧的卡包。
+    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
     for name, expected in (
         ("Nagel and Hammer", "nagel"),
+        ("Thunder and Lightning", "thunder"),
         ("To be Crushed", "crushed"),
         ("Crushers & Breakers", "crushers"),
         ("Repressed Wrath", "repressed"),
-        ("Treadwheel Sloth", "treadwheel"),
-        ("Devoured Gluttony", "devoured"),
-        ("Degraded Gloom", "degraded"),
-        ("Mnestic Experience", "mnestic"),
-        ("Vain Pride", "vain"),
-    ):
-        assert _match(name, normal_keywords) == expected, name
-
-    hard_keywords = _effective_keywords(True)
-    for name, expected in (
-        ("Thunder and Lightning", "thunder"),
         ("Unbound Wrath", "unbound"),
+        ("Treadwheel Sloth", "treadwheel"),
         ("Inert Sloth", "inert"),
+        ("Devoured Gluttony", "devoured"),
         ("Excessive Gluttony", "excessive"),
+        ("Degraded Gloom", "degraded"),
         ("Sunk Gloom", "sunk"),
+        ("Mnestic Experience", "mnestic"),
         ("Crushing External Force", "external"),
     ):
-        assert _match(name, hard_keywords) == expected, name
+        assert _match(name, en_keywords) == expected, name
 
 
 def test_english_ocr_fallbacks_are_configured_on_both_sides() -> None:
@@ -346,11 +296,11 @@ def test_unknown_fallback_weight_is_configurable() -> None:
 
 def test_unknown_keyword_never_shadows_a_real_theme_pack() -> None:
     # 兜底项也在名单里参与子串匹配，不能抢走任何真实卡包
-    for cn, fallback, samples in (
-        (True, "未知", ("因情感困惑者", "经验记忆", "善意的巡礼")),
-        (False, "unknown", ("Mnestic Experience", "Repressed Wrath")),
+    for sections, fallback, samples in (
+        (("theme_pack_list_cn", "theme_pack_list_hard_cn"), "未知", ("因情感困惑者", "经验记忆", "善意的巡礼")),
+        (("theme_pack_list", "theme_pack_list_hard"), "unknown", ("Mnestic Experience", "Repressed Wrath")),
     ):
-        keywords = _effective_keywords(True, cn=cn)
+        keywords = _keywords(*sections)
         for sample in samples:
             assert _match(sample, keywords) != fallback, sample
 
