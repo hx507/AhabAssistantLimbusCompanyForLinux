@@ -29,52 +29,175 @@ ORDERED_TEAM_LAST_PAGE_SWIPE_DISTANCE = (
 )
 
 
+def _reset_dialog_visible() -> bool:
+    """判断「要重置编队顺序吗？」确认框是否仍在屏幕上。
+
+    旧版 clear_selection_confirm 模板在游戏 UI 更新后相似度会掉到 0.2 左右，
+    只看模板会把已经打开的确认框当成没有弹窗，后续编队点击就会先被弹窗吃掉。
+    这里用弹窗标题做 OCR 兜底，并限制在中央区域，避免命中右下角的重置按钮。
+    """
+    if auto.screenshot is None:
+        return False
+    width, height = auto.screenshot.size
+    crop = (int(width * 0.20), int(height * 0.20), int(width * 0.80), int(height * 0.80))
+    return bool(
+        auto.find_language_text(["要重置", "重置该编队"], ["Reset this", "reset this"], my_crop=crop)
+    )
+
+
+def _reset_confirm_position():
+    """按旧模板中确认按钮的相对位置计算当前分辨率下的点击坐标。"""
+    from utils.image_utils import ImageUtils
+
+    template = ImageUtils.load_image("teams/clear_selection_confirm_assets.png", resize=False)
+    if template is None or auto.screenshot is None:
+        return None
+    bbox = ImageUtils.get_bbox(template)
+    template_height, template_width = template.shape[:2]
+    width, height = auto.screenshot.size
+    return (
+        (bbox[0] + bbox[2]) / 2 * width / template_width,
+        (bbox[1] + bbox[3]) / 2 * height / template_height,
+    )
+
+
+def _selected_sinner_positions():
+    """返回当前编队页上所有「SELECTED」标记的中心坐标。"""
+    return auto.find_element("teams/selected.png", find_type="image_with_multiple_targets", threshold=0.8) or []
+
+
+def _selected_sinner_indices(first_sinner, scale) -> set[int]:
+    """把 SELECTED 标记映射回罪人位置（0-11）。
+
+    标记位于卡牌内部，x 对应 6 列，y 对应 2 行；取最近的卡牌中心即可。
+    """
+    col_gap = 270 * scale
+    row_gap = 500 * scale
+    indices = set()
+    for x, y in _selected_sinner_positions():
+        col = max(0, min(5, round((x - first_sinner[0]) / col_gap)))
+        row = 0 if abs(y - first_sinner[1]) < abs(y - (first_sinner[1] + row_gap)) else 1
+        indices.add(row * 6 + col)
+    return indices
+
+
+def _click_reset_confirm(dialog_visible: bool = False) -> bool:
+    """点击重置编队确认框的确认按钮，模板失效时使用相对位置兜底。"""
+    if auto.click_element("teams/clear_selection_confirm_assets.png"):
+        return True
+    if not dialog_visible and not _reset_dialog_visible():
+        return False
+    expected = _reset_confirm_position()
+    if expected is None:
+        return False
+    # 模板虽然低于正常阈值，但仍可能落在确认按钮附近；用低阈值结果微调点击位置。
+    position = expected
+    if auto.screenshot is not None:
+        low = auto.find_element("teams/clear_selection_confirm_assets.png", threshold=0.15)
+        tolerance = auto.screenshot.size[0] * 0.03
+        if low and abs(low[0] - expected[0]) <= tolerance and abs(low[1] - expected[1]) <= tolerance:
+            position = low
+    log.debug(f"确认框模板未命中，点击确认按钮: {position}")
+    auto.mouse_click(position[0], position[1])
+    return True
+
+
 # 清队
 def clean_team():
     scale = cfg.set_win_size / 1440
-    while True:
+    # 编队页刚出现时还在播入场动画，立即点重置可能被吞掉或延迟几秒才弹确认框。
+    sleep(1.5)
+    for attempt in range(4):
         # 自动截图
         if auto.take_screenshot() is None:
             continue
-        if auto.click_element("teams/clear_selection_confirm_assets.png"):
-            break
-        if (identify_position := auto.find_element("teams/identify_assets.png")) and auto.mouse_action_with_pos(
-            [identify_position[0], identify_position[1] + 600 * scale]
-        ):
-            sleep(0.5)
-            auto.take_screenshot()
-            if auto.find_element("teams/clear_selection_confirm_assets.png") is None:
+        if _reset_dialog_visible():
+            if not _click_reset_confirm(dialog_visible=True):
+                return
+            sleep(1.2)
+            continue
+        if attempt > 0 and not _selected_sinner_positions():
+            return
+        if not (identify_position := auto.find_element("teams/identify_assets.png")):
+            return
+        auto.mouse_action_with_pos([identify_position[0], identify_position[1] + 600 * scale])
+        # 确认框可能在点击后延迟数秒才出现，必须等到它真正出现再确认，
+        # 否则后面的编队点击会先被弹窗吃掉，导致漏选。
+        dialog_seen = False
+        for _ in range(6):
+            sleep(0.6)
+            if auto.take_screenshot() is None:
+                continue
+            if _reset_dialog_visible():
+                dialog_seen = True
                 break
+        if dialog_seen:
+            if not _click_reset_confirm(dialog_visible=True):
+                return
+            sleep(1.2)
+        else:
+            # 没有确认框时也可能已经直接清空，留出界面刷新时间再校验。
+            sleep(0.8)
+    if auto.take_screenshot() is not None and _selected_sinner_positions():
+        log.warning("清空编队后仍有已选罪人，继续编队")
 
 
 @begin_and_finish_time_log(task_name="罪人编队")
 # 编队
 def team_formation(sinner_team):
     scale = cfg.set_win_size / 1440
-
-    clean_team()
-    while auto.take_screenshot() is None:
-        continue
-    if reset_team := auto.find_element("teams/identify_assets.png"):
-        first_sinner = [reset_team[0] - 1800 * scale, reset_team[1] + 130 * scale]
-    else:
-        log.error("无法找到罪人编队的起始位置")
+    # sinner_team 的索引是罪人位置，值是该罪人的出战顺序（0 表示未选）。
+    # 按顺序排序后逐一点击；即使配置里的顺序值出现空洞或重复，也不会像
+    # 原来那样在第一个缺失序号处直接 return，导致后面已选罪人全部漏选。
+    ordered_sinners = sorted(
+        (int(order), sinner) for sinner, order in enumerate(sinner_team) if int(order) > 0
+    )
+    if not ordered_sinners:
+        log.warning("未选择任何罪人，跳过编队")
         return
-    sleep(0.5)
+    expected = {sinner for _, sinner in ordered_sinners if 0 <= sinner < 12}
+    log.debug(f"编队点击顺序: {ordered_sinners}")
 
-    for i in range(1, 13):
-        if i in sinner_team:
-            sinner = sinner_team.index(i)
+    # 最多整队重来一次：清队/编队过程中任何一次点击被弹窗或动画吞掉，
+    # 最终 SELECTED 集合都会和配置不一致，此时重新清队再选一遍。
+    for attempt in range(2):
+        clean_team()
+        while auto.take_screenshot() is None:
+            continue
+        if reset_team := auto.find_element("teams/identify_assets.png"):
+            first_sinner = [reset_team[0] - 1800 * scale, reset_team[1] + 130 * scale]
         else:
+            log.error("无法找到罪人编队的起始位置")
             return
-        if sinner <= 5:
-            auto.mouse_click(first_sinner[0] + 270 * sinner * scale, first_sinner[1])
-        else:
-            auto.mouse_click(
-                first_sinner[0] + 270 * (sinner - 6) * scale,
-                first_sinner[1] + 500 * scale,
-            )
-        sleep(cfg.mouse_action_interval)
+        sleep(0.8)
+
+        for order, sinner in ordered_sinners:
+            if not 0 <= sinner < 12:
+                log.warning(f"跳过非法罪人位置: 顺序={order}, 位置={sinner}")
+                continue
+            if sinner <= 5:
+                auto.mouse_click(first_sinner[0] + 270 * sinner * scale, first_sinner[1])
+            else:
+                auto.mouse_click(
+                    first_sinner[0] + 270 * (sinner - 6) * scale,
+                    first_sinner[1] + 500 * scale,
+                )
+            sleep(cfg.mouse_action_interval)
+
+        sleep(0.5)
+        if auto.take_screenshot() is None:
+            return
+        if _reset_dialog_visible():
+            log.warning("编队过程中出现重置确认框，重新清队编队")
+            continue
+        selected = _selected_sinner_indices(first_sinner, scale)
+        if selected == expected:
+            log.debug(f"编队校验通过: {sorted(expected)}")
+            return
+        log.warning(
+            f"编队校验失败: 期望 {sorted(expected)}, 实际 {sorted(selected)}，重新编队"
+        )
+    log.error("编队校验重试后仍不一致，请检查编队配置")
 
 
 def _ordered_team_page_swipe_distance(page_index=None):

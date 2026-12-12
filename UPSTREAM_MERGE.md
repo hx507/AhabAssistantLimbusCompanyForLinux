@@ -40,6 +40,11 @@ Important invariants:
   `cultivationbokgak` / `琢春复刻` win over the original `spring` / `琢春`
   keywords; do not revert `Automation._find_target_in_ocr_dict` to first-match
   without rechecking that rerun pack.
+- Team formation must keep the delayed reset-dialog check and the
+  `teams/selected.png` verification. The 「要重置编队顺序吗？」 dialog can appear
+  several seconds after the reset click while the formation screen is still
+  loading; a single 0.5s template check misses it and the dialog then swallows
+  sinner clicks, leaving only part of the configured team selected.
 
 ## Merge procedure
 
