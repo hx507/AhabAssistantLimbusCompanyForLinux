@@ -49,6 +49,13 @@ Important invariants:
   `_click_enkephalin_confirm`. The old `enkephalin_confirm_assets.png` template
   now scores around 0.3; without the fallback the code clicks cancel and reports
   success without converting stamina.
+- Theme-pack selection: `mirror/theme_pack/theme_pack_features.png` matches the
+  small red “Q” icon at the card’s top-right, not the card body. Drag from the
+  card center (`pack - 75*scale` in x, `pack + 165*scale` in y); dragging from
+  the Q icon only moves inside the card and never selects. Also keep the
+  relative-position back click for the theme-pack screen in `back_init_menu`,
+  because the top-left back template no longer matches and without it the
+  recovery path kills/restarts the game after 90 seconds.
 
 ## Merge procedure
 

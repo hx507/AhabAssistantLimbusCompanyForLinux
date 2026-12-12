@@ -94,6 +94,15 @@ def back_init_menu(*, allow_restart: bool = True):
             recovery_started_at = monotonic()
             continue
 
+        # 主题包选择页：左上角返回按钮的模板已失效，按相对位置点击，
+        # 避免一直识别不到后退键而走到 90 秒重启游戏的路径。
+        if auto.find_element("mirror/theme_pack/feature_theme_pack_assets.png"):
+            if auto.screenshot is not None:
+                width, height = auto.screenshot.size
+                auto.mouse_click(int(width * 0.065), int(height * 0.065))
+                sleep(1)
+                continue
+
         # 左上角有后退键
         if auto.click_element("home/back_assets.png") or auto.click_element("home/back2_assets.png"):
             continue

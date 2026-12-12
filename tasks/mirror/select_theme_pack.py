@@ -9,8 +9,16 @@ from utils.path_manager import path_manager
 
 
 def _drag_select_pack(pack, *, timeout: float = 6.0, interval: float = 0.5) -> bool:
-    # 拖拽一次，连续三次截图均未识别到卡包及选包页标志且识别到后续页面，才返回 True。
-    auto.mouse_drag_down(pack[0], pack[1])
+    # pack 是卡包右上角「Q」图标的位置，真正可拖动的是卡牌本体。
+    # 从图标往下拖 300px 仍停留在卡牌内部，不会触发选包；从卡牌中心开始拖，
+    # 终点才能越过卡牌底部进入选择区域。
+    scale = cfg.set_win_size / 1080
+    start_x = pack[0] - 75 * scale
+    start_y = pack[1] + 165 * scale
+    log.debug(
+        f"拖动卡包: start=({start_x:.0f},{start_y:.0f}), dy={350 * scale:.0f}"
+    )
+    auto.mouse_drag(start_x, start_y, drag_time=1.0, dy=350 * scale)
     deadline = monotonic() + timeout
     confirmed_frames = 0
     while monotonic() < deadline:
