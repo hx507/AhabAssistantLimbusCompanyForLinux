@@ -46,6 +46,11 @@ Important invariants:
   concatenated-text fallback. Do not port the fork's longest-keyword matcher
   into an upstream PR unless upstream asks for it. See
   `UPSTREAM_CONTRIBUTIONS.md`.
+- The hard `Tyrannical Pride` keyword is `tyrannical`, not `pride`. Under both
+  longest-keyword matching and hard-first ordering, `pride` would also match the
+  normal `Vain Pride` pack and apply the hard weight there. Keep
+  `test_hard_keywords_do_not_shadow_normal_pack_names` green when editing theme
+  pack keywords.
 - Team formation must keep the delayed reset-dialog check and the
   `teams/selected.png` verification. The 「要重置编队顺序吗？」 dialog can appear
   several seconds after the reset click while the formation screen is still

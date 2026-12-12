@@ -190,8 +190,33 @@ def test_english_keywords_do_not_shadow_other_theme_packs() -> None:
         ("Sunk Gloom", "sunk"),
         ("Mnestic Experience", "mnestic"),
         ("Crushing External Force", "external"),
+        ("Vain Pride", "vain"),
+        ("Tyrannical Pride", "tyrannical"),
     ):
         assert _match(name, en_keywords) == expected, name
+
+
+def test_hard_keywords_do_not_shadow_normal_pack_names() -> None:
+    # 困难关键词不能是普通卡包名的片段，否则普通卡包会拿到困难权重
+    # （例如 pride 抢占 Vain Pride）。
+    catalog = _catalog()
+    normal_en_names = [
+        Path(filename).stem.replace(" ", "").lower()
+        for filename in _interface_dict("THEME_PACK_IMAGE_MAP").values()
+    ]
+    for keyword in catalog["theme_pack_list_hard"]:
+        normalized = keyword.replace(" ", "").lower()
+        shadowed = [name for name in normal_en_names if normalized in name]
+        assert shadowed == [], f"困难关键词 {keyword} 抢占了普通卡包：{shadowed}"
+
+    normal_cn_names = [
+        name.replace(" ", "").lower()
+        for name in _interface_dict("THEME_PACK_NAME_MAP").values()
+    ]
+    for keyword in catalog["theme_pack_list_hard_cn"]:
+        normalized = keyword.replace(" ", "").lower()
+        shadowed = [name for name in normal_cn_names if normalized in name]
+        assert shadowed == [], f"困难关键词 {keyword} 抢占了普通卡包：{shadowed}"
 
 
 def test_english_ocr_fallbacks_are_configured_on_both_sides() -> None:
