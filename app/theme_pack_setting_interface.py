@@ -110,7 +110,6 @@ THEME_PACK_NAME_MAP = {
 
 # 英文key到中文名称的映射表（困难模式）
 THEME_PACK_HARD_NAME_MAP = {
-    "cultivationbokgak": "琢春复刻",
     "seismic": "地震",
     "external": "破坏性",
     "thunder": "电闪雷鸣",
@@ -131,7 +130,7 @@ THEME_PACK_HARD_NAME_MAP = {
     "inert": "停滞的",
     "excessive": "漫溢的",
     "sunk": "沉溺的",
-    "tyrannical": "自以为",
+    "pride": "自以为",
     "pitiful": "凄惨的",
     "haze": "摇曳",
     "season": "盛火",
@@ -165,7 +164,6 @@ CN_OCR_ALTERNATIVES = {
     "凤皇": "凤·皇",  # check 主题包的 OCR 备用
     "未曾面对": "无作为",  # unconf 主题包的零协会新译名
     "无法去爱": "无慈悲",  # unloving 主题包的零协会新译名
-    "cultivationbokgak": "琢春复刻",  # 中文缺 1130 条目时游戏回退显示英文名
 }
 
 # 英文 OCR 备用短片段（备用 key -> 主 key）
@@ -218,7 +216,7 @@ THEME_PACK_IMAGE_MAP = {
     "outcast": "The Outcast.png",
     "crushed": "To be Crushed.png",
     "automated": "Automated Factory.png",
-    "spring": "Spring Cultivation.png",
+    "spring": "Spring Cultivation BokGak.png",
     "unloving": "The Unloving.png",
     "flowers": "Falling Flowers.png",
     "abyss": "Crawling Abyss.png",
@@ -245,7 +243,6 @@ THEME_PACK_IMAGE_MAP = {
 
 # 主题包 key 到图片文件名的映射表（困难模式）
 THEME_PACK_HARD_IMAGE_MAP = {
-    "cultivationbokgak": "Spring Cultivation BokGak.png",
     "seismic": "Abnormal Seismi Zone.png",
     "external": "Crushing External Force.png",
     "thunder": "Thunder and Lightning.png",
@@ -266,7 +263,7 @@ THEME_PACK_HARD_IMAGE_MAP = {
     "inert": "Inert Sloth.png",
     "excessive": "Excessive Gluttong.png",
     "sunk": "Sunk Gloom.png",
-    "tyrannical": "Tyrannical Pride.png",
+    "pride": "Tyrannical Pride.png",
     "pitiful": "Pitiful Envy.png",
     "haze": "Burning Haze.png",
     "season": "Season of the Flame.png",

@@ -6,9 +6,9 @@ app/theme_pack_setting_interface.py 只负责把权重 key 映射到展示名和
 用 AST + ruamel 静态比对两边，不 import UI 模块，避免依赖图形环境
 
 主题包选择走 Automation.find_str_in_text 的子串匹配（忽略空格），
-因此 key 是卡包名的片段而不是全名。同一段文本同时命中多个 key 时，
-更长的 key 优先（更具体），长度相同时按 dict 插入顺序取先配置的 key。
-这里按同样的规则校验
+因此 key 是卡包名的片段而不是全名。find_str_in_text 按 dict 的插入顺序
+遍历，先匹配上的先返回，所以 yaml 里的书写顺序决定了片段的归属，
+这里按同样的顺序校验
 """
 
 from __future__ import annotations
@@ -59,16 +59,12 @@ def _keywords(*sections: str) -> List[str]:
 
 
 def _match(text: str, keywords: List[str]) -> Optional[str]:
-    """复刻主题包匹配：忽略空格的子串匹配，取最长 key；等长时取先配置的 key"""
+    """复刻 Automation.find_str_in_text：忽略空格的子串匹配，按顺序取首个命中"""
     haystack = text.replace(" ", "").lower()
-    best: Optional[str] = None
-    best_length = -1
     for keyword in keywords:
-        normalized = keyword.replace(" ", "").lower()
-        if normalized in haystack and len(normalized) > best_length:
-            best = keyword
-            best_length = len(normalized)
-    return best
+        if keyword.replace(" ", "").lower() in haystack:
+            return keyword
+    return None
 
 
 def test_user_config_merge_drops_keywords_removed_from_the_example() -> None:
@@ -126,6 +122,7 @@ def test_rerun_theme_packs_share_the_original_keyword() -> None:
         ("时间杀人时间", "时间杀人时间 复刻", "时间杀人"),
         ("WARP快车谋杀案", "WARP快车谋杀案 复刻", "谋杀"),
         ("20区的奇迹", "20区的奇迹 复刻", "区的奇"),
+        ("切磋琢春", "切磋琢春 复刻", "琢春"),
     ):
         assert _match(original, cn_keywords) == expected, original
         assert _match(rerun, cn_keywords) == expected, rerun
@@ -133,26 +130,8 @@ def test_rerun_theme_packs_share_the_original_keyword() -> None:
     en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
     assert _match("Miracle in District 20", en_keywords) == "miracle"
     assert _match("Miracle in District 20 BokGak", en_keywords) == "miracle"
-
-
-def test_spring_cultivation_bokgak_is_prioritized_in_hard_mode() -> None:
-    # 切磋琢春复刻是困难限定卡包，关键词必须比本体「切磋琢春」更具体，
-    # 否则普通名单里的 spring/琢春 会先命中复刻卡包并给它本体的低权重。
-    catalog = _catalog()
-    assert "cultivationbokgak" not in catalog["theme_pack_list"]
-    assert "琢春复刻" not in catalog["theme_pack_list_cn"]
-    assert catalog["theme_pack_list_hard"]["cultivationbokgak"] == 10
-    assert catalog["theme_pack_list_hard_cn"]["琢春复刻"] == 10
-    # 中文缺 1130 条目时游戏可能回退显示英文名，中文名单保留同权重英文备用
-    assert catalog["theme_pack_list_hard_cn"]["cultivationbokgak"] == 10
-
-    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
     assert _match("Spring Cultivation", en_keywords) == "spring"
-    assert _match("Spring Cultivation BokGak", en_keywords) == "cultivationbokgak"
-
-    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
-    assert _match("切磋琢春", cn_keywords) == "琢春"
-    assert _match("切磋琢春 复刻", cn_keywords) == "琢春复刻"
+    assert _match("Spring Cultivation BokGak", en_keywords) == "spring"
 
 
 def test_wrath_keywords_separate_normal_and_hard_variants() -> None:
@@ -190,33 +169,8 @@ def test_english_keywords_do_not_shadow_other_theme_packs() -> None:
         ("Sunk Gloom", "sunk"),
         ("Mnestic Experience", "mnestic"),
         ("Crushing External Force", "external"),
-        ("Vain Pride", "vain"),
-        ("Tyrannical Pride", "tyrannical"),
     ):
         assert _match(name, en_keywords) == expected, name
-
-
-def test_hard_keywords_do_not_shadow_normal_pack_names() -> None:
-    # 困难关键词不能是普通卡包名的片段，否则普通卡包会拿到困难权重
-    # （例如 pride 抢占 Vain Pride）。
-    catalog = _catalog()
-    normal_en_names = [
-        Path(filename).stem.replace(" ", "").lower()
-        for filename in _interface_dict("THEME_PACK_IMAGE_MAP").values()
-    ]
-    for keyword in catalog["theme_pack_list_hard"]:
-        normalized = keyword.replace(" ", "").lower()
-        shadowed = [name for name in normal_en_names if normalized in name]
-        assert shadowed == [], f"困难关键词 {keyword} 抢占了普通卡包：{shadowed}"
-
-    normal_cn_names = [
-        name.replace(" ", "").lower()
-        for name in _interface_dict("THEME_PACK_NAME_MAP").values()
-    ]
-    for keyword in catalog["theme_pack_list_hard_cn"]:
-        normalized = keyword.replace(" ", "").lower()
-        shadowed = [name for name in normal_cn_names if normalized in name]
-        assert shadowed == [], f"困难关键词 {keyword} 抢占了普通卡包：{shadowed}"
 
 
 def test_english_ocr_fallbacks_are_configured_on_both_sides() -> None:

@@ -36,22 +36,16 @@ Important invariants:
 - Keep Linux files (`linux_x11.py`, `handle_linux.py`, `kwin_capture.py`,
   `input_linux.py`, `process_utils.py`) unless an upstream API change requires
   adaptation.
-- Theme-pack OCR matching intentionally prefers the **longest** keyword, and
-  falls back to concatenated OCR lines for wrapped card names. This is what lets
-  `cultivationbokgak` / `琢春复刻` win over the original `spring` / `琢春`
-  keywords; do not revert `Automation._find_target_in_ocr_dict` to first-match
-  without rechecking that rerun pack.
-- Upstream contributions keep upstream's first-match matcher instead: the hard
-  list is merged before the normal list and wrapped card names use the
-  concatenated-text fallback. Do not port the fork's longest-keyword matcher
-  into an upstream PR unless upstream asks for it. See
-  `UPSTREAM_CONTRIBUTIONS.md`.
-- The hard `Tyrannical Pride` keyword is `tyrannical`, not `pride`. Under both
-  longest-keyword matching and hard-first ordering, `pride` would also match the
-  normal `Vain Pride` pack and apply the hard weight there. Keep
-  `test_hard_keywords_do_not_shadow_normal_pack_names` green when editing theme
-  pack keywords. Upstream this as the standalone
-  `fix/tyrannical-pride-keyword` branch before the new-pack branch.
+- Spring Cultivation BokGak is treated as a **regular rerun**: the new cover is
+  mapped to the existing `spring` / `琢春` key and weight in the normal list,
+  like Miracle in District 20 and the other BokGak packs. Do not add a separate
+  `cultivationbokgak` / `琢春复刻` key, hard-list entry, or hard-first matching
+  order for this pack; that approach was tried and deferred. A future rerun that
+  genuinely needs a different weight must be designed separately because
+  upstream matching is first-match-by-list-order.
+- Upstream contributions keep upstream's first-match matcher. For a regular
+  rerun, reuse the original normal key and only swap the cover; do not port
+  fork-only matcher or ordering changes. See `UPSTREAM_CONTRIBUTIONS.md`.
 - Team formation must keep the delayed reset-dialog check and the
   `teams/selected.png` verification. The 「要重置编队顺序吗？」 dialog can appear
   several seconds after the reset click while the formation screen is still

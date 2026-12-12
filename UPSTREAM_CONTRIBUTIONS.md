@@ -34,98 +34,61 @@ belong in the main app repository.
 
 1. Add the cover to `assets/app/theme_packs/` using the English pack name as the
    filename. Existing covers are 380x690 RGBA with a transparent background.
-2. Add the weight/OCR key to `assets/config/theme_pack_list.example.yaml`:
-   - Normal pack: `theme_pack_list` and `theme_pack_list_cn`.
-   - Hard-only pack: `theme_pack_list_hard` and `theme_pack_list_hard_cn`.
-   - A rerun/BokGak pack that has a different weight from the original needs a
-     separate key. Do not reuse the original keyword; otherwise the original
-     keyword wins and gives the rerun the wrong weight.
-3. Add the interface mappings in `app/theme_pack_setting_interface.py`:
-   - `THEME_PACK_NAME_MAP` or `THEME_PACK_HARD_NAME_MAP` for the Chinese display
-     name.
-   - `CN_OCR_ALTERNATIVES` when the Chinese client can fall back to the English
-     pack name.
-   - `THEME_PACK_IMAGE_MAP` or `THEME_PACK_HARD_IMAGE_MAP` for the cover file.
+2. For a **regular rerun/BokGak** (same priority as the original):
+   - Reuse the original normal-list key and weight. Do not add a new YAML key.
+   - Point `THEME_PACK_IMAGE_MAP` (or the Chinese image map) at the rerun
+     cover.
+   - Remove the original cover if it is no longer shown, matching existing
+     rerun packs such as Miracle in District 20.
+3. Only if a rerun genuinely needs a different weight:
+   - It needs a separate key plus a matching-order or matcher change.
+   - Treat that as a separate design; do not bolt it onto a regular rerun. The
+     `cultivationbokgak` experiment was deferred for this reason.
 4. Add tests in `tests/test_theme_pack_catalog.py`:
-   - The key is in the expected normal/hard section.
-   - The original and rerun names map to different keys.
+   - Add the original/rerun pair to
+     `test_rerun_theme_packs_share_the_original_keyword`.
    - The cover and display mappings exist.
-   - Existing hard packs still match correctly after the order change.
 5. Run the checks described below.
 
-## Matching order and wrapped names
+## Matching behavior
 
-Upstream uses first-match-by-dict-order for theme-pack OCR. For hard mode,
-`Theme_pack_list.build_setting_key` returns the hard list first and
-`get_effective_theme_pack_list` merges with `setdefault`, so hard weights win
-while hard keywords are checked before normal keywords.
-
-`Automation._find_target_in_ocr_dict` keeps that order, but also falls back to
-the concatenated OCR text when a card name is split across lines (e.g.
-`Spring Cultivation` / `BokGak`). This is generic behavior for every hard-only
-pack; do not add a special case for `cultivationbokgak`.
-
-The fork's own `main` branch intentionally uses a longest-keyword matcher. Do
-not port that matcher into the upstream branch unless upstream asks for it.
+Upstream uses first-match-by-dict-order. For a regular rerun, the shared
+original keyword matches both the original and rerun names, so no order change
+is needed. The fork also uses upstream's first-match matcher again; do not
+reintroduce a longest-keyword matcher or hard-first merge for this pack.
 
 ## Worked example: Spring Cultivation BokGak
 
-The pack is hard-only (`切磋琢春 复刻` / `Spring Cultivation BokGak`) and has a
-different weight from the original `spring` / `琢春` pack.
+Treated as a regular rerun:
 
-Two stacked local branches:
+- Reuses `spring` / `琢春` and its existing `-4` weight.
+- The cover is `Spring Cultivation BokGak.png`.
+- `Spring Cultivation.png` is removed because the shared key now shows the
+  rerun cover, matching the other BokGak packs.
+- No YAML, matcher, config, hard-list, or collision changes.
 
-| Branch | Commit | Base | Purpose |
-|--------|--------|------|---------|
-| `fix/tyrannical-pride-keyword` | `b26d518` | `a742895` | standalone keyword collision fix |
-| `feat/spring-cultivation-bokgak` | `8ab4ae0` | `b26d518` | new hard-only pack |
+Branch:
 
-The fix commit is first and independent:
+- `feat/spring-cultivation-bokgak`
+- Base: `upstream/main` (`a742895`)
+- Commit: `663746b` (`feat(theme-pack): add Spring Cultivation BokGak cover`)
+- Files:
+  - add `assets/app/theme_packs/Spring Cultivation BokGak.png`
+  - delete `assets/app/theme_packs/Spring Cultivation.png`
+  - change one `THEME_PACK_IMAGE_MAP` line in
+    `app/theme_pack_setting_interface.py`
+  - add English and Chinese matching cases in
+    `tests/test_theme_pack_catalog.py`
+- Checks: ruff passed; 14 catalog tests passed.
+- Pushed to the fork for review; no PR has been opened.
 
-- `assets/config/theme_pack_list.example.yaml`: hard keyword `pride` ->
-  `tyrannical`.
-- `app/theme_pack_setting_interface.py`: hard name/cover mappings follow the
-  rename.
-- `tests/test_theme_pack_catalog.py`: Vain Pride / Tyrannical Pride match cases
-  plus `test_hard_keywords_do_not_shadow_normal_pack_names`.
-- Checks: ruff passed; 15 catalog tests passed.
+Review link:
 
-The feature commit is stacked on the fix and adds:
+<https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/a742895...feat/spring-cultivation-bokgak>
 
-- `assets/app/theme_packs/Spring Cultivation BokGak.png`
-- the new hard-only YAML keys and UI mappings
-- `module/automation/automation.py` wrapped-name fallback
-- `module/config/config.py` hard-first effective list
-- the new pack, matching-order, and matcher tests
-- Checks: ruff passed; 17 catalog tests passed, 1 skipped (the matcher test
-  skips on Linux because upstream's input backend imports `pyautogui`; Windows
-  CI runs it).
-
-If the fix PR is merged first, rebase `feat/spring-cultivation-bokgak` onto
-`upstream/main`; only the feature commit remains. If both are submitted
-together, open the fix PR first and stack the feature PR on it. The branches
-are pushed to the fork for review; no PR has been opened. The branches live in
-the main repo; the worktree at `/tmp/opencode/aalc-upstream-bokgak` is
-temporary.
-
-Review links:
-
-- Feature-only:
-  <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/b26d518...feat/spring-cultivation-bokgak>
-- Fix + feature:
-  <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/a742895...feat/spring-cultivation-bokgak>
-- Collision fix only:
-  <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/compare/a742895...fix/tyrannical-pride-keyword>
-
-The collision fix is separate because it is valid on its own: under hard-first
-or longest-keyword matching, `pride` also matches the normal **Vain Pride**
-(`虚张声势`) pack and would apply the hard **Tyrannical Pride** (`自以为`)
-weight there. The guard test protects all hard keywords against normal cover and
-display names. It is not a special case for Spring Cultivation BokGak.
-
-The hard-first merge and wrapped-name fallback are general improvements, not
-pack-specific exceptions. Any future hard-only pack with its own key behaves the
-same way.
+The earlier `fix/tyrannical-pride-keyword` branch and the hard-first/separate-key
+experiment are not part of this change. The branch may still exist in the fork
+for reference, but it is not a prerequisite.
 
 ## Checks
 
@@ -146,25 +109,18 @@ cd /tmp/opencode/<name>
   -m pytest -q tests/test_theme_pack_catalog.py
 ```
 
-Upstream CI runs on Windows. The full matcher test imports the Windows input
-backend, so on Linux it is skipped with `pytest.importorskip("pyautogui")`; the
-catalog tests still run. Windows CI will execute the matcher test.
+The regular BokGak test only reads the YAML and interface data, so it runs on
+Linux and Windows. Upstream CI still runs the full suite on Windows.
 
-## Opening the PRs (only when approved)
+## Opening the PR (only when approved)
 
-1. Push both branches to the fork:
-   `git push -u origin fix/tyrannical-pride-keyword`
+1. Push the branch to the fork:
    `git push -u origin feat/spring-cultivation-bokgak`
-2. Open the fix PR first, against `KIYI671/AhabAssistantLimbusCompany:main`
-   from `hx507/AhabAssistantLimbusCompanyForLinux:fix/tyrannical-pride-keyword`.
-3. Open the feature PR from `hx507/AhabAssistantLimbusCompanyForLinux:feat/spring-cultivation-bokgak`.
-   Keep it stacked on the fix branch while the fix is under review; if the fix
-   merges first, rebase the feature branch onto `upstream/main` so the feature
-   PR contains only the new-pack commit.
-4. Keep each PR body focused on its own change. Mention that the branch was
-   tested on the Linux fork's environment and that Windows CI covers the input
-   backend.
-5. Do not add fork-only documentation or Linux backend changes to either PR.
+2. Open a PR against `KIYI671/AhabAssistantLimbusCompany:main` from
+   `hx507/AhabAssistantLimbusCompanyForLinux:feat/spring-cultivation-bokgak`.
+3. Keep the PR body focused on the cover swap and the shared-keyword tests.
+   Mention that the change follows the existing BokGak pattern.
+4. Do not add fork-only documentation or Linux backend changes to the PR.
 
 ## Resource sync caveat
 
