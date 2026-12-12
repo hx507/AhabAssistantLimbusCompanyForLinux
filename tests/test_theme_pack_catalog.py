@@ -6,9 +6,9 @@ app/theme_pack_setting_interface.py 只负责把权重 key 映射到展示名和
 用 AST + ruamel 静态比对两边，不 import UI 模块，避免依赖图形环境
 
 主题包选择走 Automation.find_str_in_text 的子串匹配（忽略空格），
-因此 key 是卡包名的片段而不是全名。find_str_in_text 按 dict 的插入顺序
-遍历，先匹配上的先返回，所以 yaml 里的书写顺序决定了片段的归属，
-这里按同样的顺序校验
+因此 key 是卡包名的片段而不是全名。同一段文本同时命中多个 key 时，
+更长的 key 优先（更具体），长度相同时按 dict 插入顺序取先配置的 key。
+这里按同样的规则校验
 """
 
 from __future__ import annotations
@@ -59,12 +59,16 @@ def _keywords(*sections: str) -> List[str]:
 
 
 def _match(text: str, keywords: List[str]) -> Optional[str]:
-    """复刻 Automation.find_str_in_text：忽略空格的子串匹配，按顺序取首个命中"""
+    """复刻主题包匹配：忽略空格的子串匹配，取最长 key；等长时取先配置的 key"""
     haystack = text.replace(" ", "").lower()
+    best: Optional[str] = None
+    best_length = -1
     for keyword in keywords:
-        if keyword.replace(" ", "").lower() in haystack:
-            return keyword
-    return None
+        normalized = keyword.replace(" ", "").lower()
+        if normalized in haystack and len(normalized) > best_length:
+            best = keyword
+            best_length = len(normalized)
+    return best
 
 
 def test_user_config_merge_drops_keywords_removed_from_the_example() -> None:
@@ -129,6 +133,26 @@ def test_rerun_theme_packs_share_the_original_keyword() -> None:
     en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
     assert _match("Miracle in District 20", en_keywords) == "miracle"
     assert _match("Miracle in District 20 BokGak", en_keywords) == "miracle"
+
+
+def test_spring_cultivation_bokgak_is_prioritized_in_hard_mode() -> None:
+    # 切磋琢春复刻是困难限定卡包，关键词必须比本体「切磋琢春」更具体，
+    # 否则普通名单里的 spring/琢春 会先命中复刻卡包并给它本体的低权重。
+    catalog = _catalog()
+    assert "cultivationbokgak" not in catalog["theme_pack_list"]
+    assert "琢春复刻" not in catalog["theme_pack_list_cn"]
+    assert catalog["theme_pack_list_hard"]["cultivationbokgak"] == 10
+    assert catalog["theme_pack_list_hard_cn"]["琢春复刻"] == 10
+    # 中文缺 1130 条目时游戏可能回退显示英文名，中文名单保留同权重英文备用
+    assert catalog["theme_pack_list_hard_cn"]["cultivationbokgak"] == 10
+
+    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
+    assert _match("Spring Cultivation", en_keywords) == "spring"
+    assert _match("Spring Cultivation BokGak", en_keywords) == "cultivationbokgak"
+
+    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
+    assert _match("切磋琢春", cn_keywords) == "琢春"
+    assert _match("切磋琢春 复刻", cn_keywords) == "琢春复刻"
 
 
 def test_wrath_keywords_separate_normal_and_hard_variants() -> None:

@@ -66,6 +66,7 @@ theme_pack_list:
   unknown: -5 # 游戏更新后尚未收录的新主题包，识别不到任何关键词时的兜底权重
 
 theme_pack_list_hard:
+  cultivationbokgak: 10 # 切磋琢春 复刻（困难限定；最高权重，存在时优先选择）
   Theb: 10 # 鸡鸡；隐藏主题包，保留既有支持
   b·e: 10 # 鸡鸡；OCR 备用
   seismic: 0 # 妖精
@@ -171,6 +172,8 @@ theme_pack_list_cn:
   未知: -5 # 游戏更新后尚未收录的新主题包，识别不到任何关键词时的兜底权重
 
 theme_pack_list_hard_cn:
+  琢春复刻: 10 # 切磋琢春 复刻（困难限定；最高权重，存在时优先选择）
+  cultivationbokgak: 10 # 中文缺 1130 条目时游戏回退显示英文名；OCR 备用，界面隐藏
   凤皇: 10 # 鸡鸡
   凤·皇: 10 # 鸡鸡
   地震: 0 # 妖精

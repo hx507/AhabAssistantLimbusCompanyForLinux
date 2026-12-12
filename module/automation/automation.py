@@ -536,17 +536,27 @@ class Automation(metaclass=SingletonMeta):
             log.debug(f"颜色匹配到{len(regions)}个区域：{regions}", stacklevel=3)
         return regions
 
-    def find_str_in_text(self, target, ocr_dict):
+    @staticmethod
+    def _text_contains(target: str, text: str) -> bool:
+        """判断 OCR 文本是否包含目标，忽略大小写和空格。"""
+        return (
+            target.lower() in text.lower()
+            or target.replace(" ", "").lower() in text.replace(" ", "").lower()
+        )
+
+    def find_str_in_text(self, target, ocr_dict, log_match=True):
         """
         返回目标文本的坐标
         """
         for text in ocr_dict.keys():
             if target.lower() in text.lower():
-                log.debug(f"识别到目标：{text},坐标为：{ocr_dict[text]}")
+                if log_match:
+                    log.debug(f"识别到目标：{text},坐标为：{ocr_dict[text]}")
                 return ocr_dict[text]
             # 去除空格后再匹配，解决OCR识别结果带空格的问题（如 "HongLu" vs "Hong Lu"）
             if target.replace(" ", "").lower() in text.replace(" ", "").lower():
-                log.debug(f"识别到目标（去空格匹配）：{text},坐标为：{ocr_dict[text]}")
+                if log_match:
+                    log.debug(f"识别到目标（去空格匹配）：{text},坐标为：{ocr_dict[text]}")
                 return ocr_dict[text]
         return False
 
@@ -590,10 +600,34 @@ class Automation(metaclass=SingletonMeta):
                     return result
             return False
         elif isinstance(target, dict):
-            for key, value in target.items():
-                if position := self.find_str_in_text(str(key), ocr_dict):
-                    return TextMatchResult(value=value, text=str(key), position=position)
-            return None
+            # 字典目标表示「关键词 -> 权重/结果」。同一段 OCR 文本可能同时命中
+            # 短关键词和更具体的长子串（例如 spring 与 cultivationbokgak），
+            # 此时取最长的关键词，避免复刻卡包被本体卡包的短关键词抢走。
+            # 长度相同时保持字典插入顺序，先配置的关键词优先。
+            ocr_items = list(ocr_dict.items())
+            # 卡包名换行时 OCR 会拆成两行（如 "Spring Cultivation" / "BokGak"），
+            # 额外用拼接后的文本匹配一次，避免跨行关键词失配。
+            combined_text = "".join(text for text, _ in ocr_items)
+            combined_position = ocr_items[0][1] if ocr_items else [0.0, 0.0]
+            best_result = None
+            best_score = None
+            for index, (key, value) in enumerate(target.items()):
+                key_text = str(key)
+                position = None
+                for text, text_position in ocr_items:
+                    if self._text_contains(key_text, text):
+                        position = text_position
+                        break
+                if position is None and self._text_contains(key_text, combined_text):
+                    position = combined_position
+                if position is not None:
+                    score = (len(key_text.replace(" ", "")), -index)
+                    if best_score is None or score > best_score:
+                        best_result = TextMatchResult(value=value, text=key_text, position=position)
+                        best_score = score
+            if best_result is not None:
+                log.debug(f"识别到目标：{best_result.text},坐标为：{best_result.position}")
+            return best_result
         return False
 
     def find_language_text(

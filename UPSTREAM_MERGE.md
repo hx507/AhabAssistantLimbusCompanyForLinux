@@ -35,6 +35,11 @@ Important invariants:
 - Keep Linux files (`linux_x11.py`, `handle_linux.py`, `kwin_capture.py`,
   `input_linux.py`, `process_utils.py`) unless an upstream API change requires
   adaptation.
+- Theme-pack OCR matching intentionally prefers the **longest** keyword, and
+  falls back to concatenated OCR lines for wrapped card names. This is what lets
+  `cultivationbokgak` / `琢春复刻` win over the original `spring` / `琢春`
+  keywords; do not revert `Automation._find_target_in_ocr_dict` to first-match
+  without rechecking that rerun pack.
 
 ## Merge procedure
 
