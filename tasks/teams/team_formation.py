@@ -1,3 +1,4 @@
+import sys
 from math import ceil
 from time import sleep
 
@@ -288,25 +289,45 @@ def select_battle_team(num):
             sleep(1)
             return True
         else:
-            team_name_zh = "编队#" + str(num)
-            team_name_en = [f"TEAMS #{num}", f"TEAMS#{num}", f"TFAMS#{num}"]
+            team_name_zh = ["编队#" + str(num), "#" + str(num)]
+            team_name_en = [f"TEAMS #{num}", f"TEAMS#{num}", f"TFAMS#{num}", f"#{num}"]
             position_bbox = (0, 0, position[0] + 130 * scale, position[1] + 600 * scale)
-            for i in range(10):
-                while auto.take_screenshot() is None:
-                    continue
-                if team_position := auto.find_language_text(team_name_zh, team_name_en, my_crop=position_bbox):
-                    auto.mouse_action_with_pos(team_position, offset=False)
-                    find = True
-                    break
-                auto.mouse_swipe_for_team_scroll(
-                    first_position[0],
-                    first_position[1] + 375 * scale,
-                    dy=-NAMED_TEAM_PAGE_SWIPE_DISTANCE * scale,
-                    duration=0.3,
-                )
+            if sys.platform.startswith("linux"):
+                # gamescope 下拖拽滚动容易丢事件；鼠标滚轮在这个列表上更稳定。
+                scroll_x = position[0] + 100 * scale
+                scroll_y = position[1] + 300 * scale
+                auto.mouse_scroll_at(scroll_x, scroll_y, direction=20)
                 sleep(1)
-                while auto.take_screenshot() is None:
-                    continue
+                for _ in range(24):
+                    while auto.take_screenshot() is None:
+                        continue
+                    if team_position := auto.find_language_text(
+                        team_name_zh, team_name_en, my_crop=position_bbox
+                    ):
+                        auto.mouse_action_with_pos(team_position, offset=False)
+                        find = True
+                        break
+                    auto.mouse_scroll_at(scroll_x, scroll_y, direction=-2)
+                    sleep(0.6)
+            else:
+                for _ in range(10):
+                    while auto.take_screenshot() is None:
+                        continue
+                    if team_position := auto.find_language_text(
+                        team_name_zh, team_name_en, my_crop=position_bbox
+                    ):
+                        auto.mouse_action_with_pos(team_position, offset=False)
+                        find = True
+                        break
+                    auto.mouse_swipe_for_team_scroll(
+                        first_position[0],
+                        first_position[1] + 375 * scale,
+                        dy=-NAMED_TEAM_PAGE_SWIPE_DISTANCE * scale,
+                        duration=0.3,
+                    )
+                    sleep(1)
+                    while auto.take_screenshot() is None:
+                        continue
             if find:
                 msg = f"成功找到队伍 # {num}"
                 log.info(msg)

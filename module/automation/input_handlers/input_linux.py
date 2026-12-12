@@ -225,6 +225,28 @@ class LinuxInput(AbstractInput):
         self._release(*plan[-1][0])
         self.wait_pause()
 
+    def mouse_scroll_at(self, x, y, direction: int = -3) -> bool:
+        """在指定窗口坐标处滚动滚轮，用于列表/队伍选择等局部滚动区域。"""
+        log.debug(f"鼠标在({x},{y})滚动滚轮", stacklevel=2)
+        button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            self.handle.xtest_motion(*self._nested_point(x, y))
+            sleep(0.12)
+            for _ in range(max(1, abs(int(direction)))):
+                self.handle.xtest_button(button, True)
+                self.handle.xtest_button(button, False)
+                sleep(0.03)
+        else:
+            self.set_active()
+            self.handle.send_motion(x, y)
+            for _ in range(max(1, abs(int(direction)))):
+                self.handle.send_button(x, y, True, button=button)
+                self.handle.send_button(x, y, False, button=button)
+                sleep(0.03)
+        self.wait_pause()
+        return True
+
     def mouse_scroll(self, direction: int = -3) -> bool:
         log.debug("鼠标滚动滚轮", stacklevel=2)
         width = max(1, self.handle.width(True))

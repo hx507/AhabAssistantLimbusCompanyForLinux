@@ -49,6 +49,11 @@ Important invariants:
   `_click_enkephalin_confirm`. The old `enkephalin_confirm_assets.png` template
   now scores around 0.3; without the fallback the code clicks cancel and reports
   success without converting stamina.
+- Named-team selection on Linux must keep the `mouse_scroll_at` wheel path in
+  `select_battle_team`. The team list is a small scroll container; XTest swipe
+  gestures under gamescope are flaky and can overshoot `编队#N`, while the wheel
+  over the list is reliable. Reset to the top with wheel-up, then scan down in
+  two-notch steps and OCR the left column.
 - Reward claiming must keep `click_claim_reward_confirm`. The old
   `claim_rewards_confirm_assets.png` template is inverted (light check on dark
   background) versus the current beige confirm button, scoring around 0.4. The

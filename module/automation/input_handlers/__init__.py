@@ -120,6 +120,10 @@ class AbstractInput:
         """
         raise InterruptedError(f"未实现的输入方法 {self.__class__.__name__}.mouse_drag_link")
 
+    def mouse_scroll_at(self, x, y, direction: int = -3) -> bool:
+        """在指定坐标处滚动；默认退回窗口中心的滚轮操作。"""
+        return self.mouse_scroll(direction)
+
     def mouse_scroll(self, direction: int = -3) -> bool:
         """
         进行鼠标滚动操作
