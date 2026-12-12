@@ -6,6 +6,7 @@ This document is for maintainers and AI agents working on
 - Fork: <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux>
 - Upstream: <https://github.com/KIYI671/AhabAssistantLimbusCompany>
 - Target branch: `main`
+- Contribution guide: `UPSTREAM_CONTRIBUTIONS.md`
 - This fork is Linux-first source-run; Windows backends are retained for upstream compatibility.
 
 ## Architecture
@@ -40,6 +41,11 @@ Important invariants:
   `cultivationbokgak` / `琢春复刻` win over the original `spring` / `琢春`
   keywords; do not revert `Automation._find_target_in_ocr_dict` to first-match
   without rechecking that rerun pack.
+- Upstream contributions keep upstream's first-match matcher instead: the hard
+  list is merged before the normal list and wrapped card names use the
+  concatenated-text fallback. Do not port the fork's longest-keyword matcher
+  into an upstream PR unless upstream asks for it. See
+  `UPSTREAM_CONTRIBUTIONS.md`.
 - Team formation must keep the delayed reset-dialog check and the
   `teams/selected.png` verification. The 「要重置编队顺序吗？」 dialog can appear
   several seconds after the reset click while the formation screen is still
