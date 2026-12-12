@@ -16,7 +16,7 @@ the script starts again, which can be solved by restarting the script program)
 
 You can use the **ALT+P** keys to pause the script and the **ALT+R** keys to resume the script
 
-The method of using the simulator is at the [bottom of this article](#simulator-usage)
+The method of using the simulator is at the [bottom of this article](#generic-adb-emulator)
 
 For additional support regarding external scripts, please refer to [Third-Party Script Support](#third-party-script-support)
 
@@ -259,57 +259,86 @@ Click a team's gear in Mir-Settings, and a "Team Settings" page appears at the t
 
 ---
 
-# Simulator Usage
+# Linux Usage
 
-In the Settings screen, turn on the "Use Emulator" option, and it is recommended to use the MUMU emulator.
+On Linux, launching the game through **gamescope** is recommended. AALC injects input into gamescope's nested X11 display without stealing desktop focus.
 
-### Selection and Acquisition of Emulator Port Number
+### Launch the game
 
-#### mumu emulator: menu bar in the upper right corner of the emulator - Problem diagnosis - find "ADB debug port"
+Steam → Limbus Company → Properties → Launch Options:
 
-- If using the default port number 0, the default initial emulator will be used
+```bash
+# 1080p
+gamescope -W 1920 -H 1080 -w 1920 -h 1080 -- %command%
 
-#### Other emulators: find the port number according to your own situation, the following are some default ports
+# Native 4K; select 3840*2160 as AALC's window size
+gamescope -W 3840 -H 2160 -w 2560 -h 1440 -- %command%
+```
 
-- LDPlayer Simulator 5555
-- BlueStacks Simulator 5555
-- MEmu Simulator 21503
-- NOX Simulator 62001 / 59865
+- `-W/-H` is the game's internal render resolution and must match AALC's window-size setting.
+- `-w/-h` is the outer window size and can be resized freely; `-f` runs it fullscreen.
+- AALC reads the actual client size; nothing is hardcoded to 1080p. If the game resolution differs when a task starts, AALC adopts it automatically.
 
-### Note
+### Input modes
 
-- Different emulators may have different port numbers, which need to be selected according to the actual situation
-- Some emulators may require enabling adb port debugging in settings, such as BlueStacks Simulator, LDPlayer Simulator
-- Some emulators may require disabling "Application Keep Alive" in settings, such as MUMU Simulator.(Auto-off
-  configured, but may not work)
-- When using an emulator, you need to make sure that the emulator's resolution is consistent with the resolution set
-  in "Windows Setting" in AALC
-- Emulators may cause the script to run slowly, so it is recommended to use a higher configuration computer and give the
-  emulator enough memory and CPU resources
+Settings → Game Settings → Input mode:
 
-### Third-Party Script Support
+- **Background (gamescope nested X11)**: recommended; the game must run inside gamescope/Xephyr.
+- **Foreground**: activates the game window before input; use it when the game runs directly on the desktop XWayland display.
+
+### Notes
+
+- Do not minimize the gamescope window; KWin ScreenShot2 captures may fail or turn black.
+- Auto-update is disabled on Linux; use `git pull`. Daily tasks use `systemd --user` timers, and autostart uses `~/.config/autostart`.
+- Only the generic ADB simulator option is available; MuMu/BlueStacks remain Windows-only.
+- Global hotkeys may be limited under Wayland; prefer the GUI start/pause/stop buttons.
+- Image resource sync mirrors the remote resource repository exactly. If the remote manifest is older than the local app, it may delete newer local images (for example Schemacraft assets). Cancel the prompt or disable “Image resource auto sync” if you want to keep them.
+- Image resource sync requires system `7z` (package name is usually `7zip` or `p7zip`). On Linux, the `Auto` source prefers GitHub and falls back to Gitee.
+
+More Linux troubleshooting: [FAQ](FAQ_EN.md#linux).
+
+---
+
+# Generic ADB Emulator
+
+The Linux build supports only the generic ADB emulator. MuMu/BlueStacks integrations are Windows-only and are not part of this fork.
+
+Enable “Use Emulator” in Settings, choose “Other emulator (ADB)”, and fill in:
+
+- Host: usually `127.0.0.1`
+- Port: the emulator's ADB debugging port
+
+Notes:
+
+- The emulator resolution must match AALC's window-size setting.
+- Make sure `adb` is accessible and ADB debugging is enabled in the emulator.
+- Emulators use significant CPU/memory; use a reasonably powerful machine.
+
+# Third-Party Script Support
 
 ## Command Line Launch
 
 Launch method:
 
-```ps1
+```bash
 # < > indicates required content
 # [ ] indicates optional parameters
-# Parameters without brackets should be filled according to the corresponding command description
-AALC.exe <command_name> command_args extra_args
-
-# The following examples omit "AALC.exe"
+uv run main.py <command_name> command_args extra_args
+# or
+python main.py <command_name> command_args extra_args
 ```
 
 Currently supported commands:
 
 - `start [--exit [int]]`
-  - `start`
-    AALC will automatically run tasks after startup; tasks need to be set in advance
-  - `[--exit]` Optional parameter, comes with an additional parameter
-    - `[int]` An integer string representing the index of the `combobox` on the AALC One-Click Grass interface. If not specified, the default is `5`, which means **Exit AALC**
+  - `start`: AALC runs tasks automatically after startup; configure tasks in the GUI first.
+  - `--exit` Optional integer:
+    - `[int]` Index of the One-Click Grass `combobox`; defaults to `5` (exit AALC).
 
-Example: `AALC.exe start --exit 6`
+Example:
 
-In the current version, this will exit both AALC and the game after completion.
+```bash
+uv run main.py start --exit 6
+```
+
+In the current version, this exits both AALC and the game after completion.

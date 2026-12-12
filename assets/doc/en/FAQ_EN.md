@@ -4,7 +4,7 @@
 
 [简体中文](/assets/doc/zh/FAQ.md) | **English**
 
-[*README*](/assets/doc/en/README_EN.md) | [*How To Use*](/assets/doc/en/How_to_use_EN.md)
+[*README*](README_EN.md) | [*How To Use*](How_to_use_EN.md)
 
 </div>
 
@@ -12,84 +12,104 @@
 
 Q: Infinity is stuck on the crafting module interface
 
-A: Turn off "Experimental Features" at the bottom of the settings, and then check AALC's "Game Language" setting to make sure it is consistent with the game
+A: Turn off “Experimental Features” at the bottom of Settings, then check AALC's “Game Language” setting and make sure it matches the game.
 
-If it still doesn't work, check if you have changed the game picture quality, enabled HDR on your monitor, or modified the game font, or use other mods (such as battle voice bubbles, etc.)
-
----
-
-Q: Why can't the XXX function be implemented or the script run after running it?
-
-A: Please first try closing the script, then right-click and select "Run as administrator". If the issue persists, please continue to check below.
+If it still does not work, check whether you changed the game's image quality, enabled monitor HDR, modified the game font, or use other mods (such as battle voice bubbles).
 
 ---
 
-Q: Why does the script crash immediately after I start it?
+Q: After a battle ends, the script does not click the page and takes a while to exit
 
-A: Check if you are using a language translation module (referring to localization) or other MODs. Try closing them and then run the script again.
-
----
-
-Q: After the battle ends, the script will not automatically click on the page, and it will take a while to exit the battle interface
-
-A: This is because you have selected an announcer with a particularly long voice, please turn off the option to "Wait for the announcer's voice to finish" at the bottom of the settings page
+A: You selected an announcer with a very long voice line. Turn off the option to wait for the announcer's voice at the bottom of the basic settings.
 
 ---
 
-Q: Why does it stop moving as soon as it enters combat? Why can't my shortcut keys take effect?
+Q: Why does the script crash immediately after starting?
 
-A: The auto - combat function configured in this script is executed using the < P > and < Enter > keys. Issues related to these keys may be due to the input method on your computer.
-Please check the input method you are using on your computer. If you are using a Pinyin input method, please switch to an English input method and then try running the script again.
-
-Ways to switch input methods:
-- Use the keyboard shortcut Ctrl + Space to switch input methods
-- Use the keyboard shortcut Ctrl + Shift to switch input methods
-- Use the keyboard shortcut Shift to switch input modes
+A: Check whether you use a translation module or other mods; disable them and try again. On Linux, also verify gamescope and KDE Plasma are working and check `logs/debugLog.log`.
 
 ---
 
-Q: After starting, can I not move the keyboard and mouse or switch to the background?
+Q: Why does it stop in battle? Why don't P / Enter respond?
 
-A: Yes, if you need to run it in the background, please try [Remote Local Multi - User Desktop](/assets/doc/en/README_EN.md#running-in-the-background).
-
----
-
-Q: I'm stuck in XXX / XXX seems to be unrecognizable all the time.
-
-A: Check if your computer has enabled night mode. For more details, refer to [this](https://github.com/KIYI671/AhabAssistantLimbusCompany/issues/70).
+A: Make sure the game window has input focus and check your keyboard layout/IME. Under Wayland + gamescope, global hotkeys may be limited; prefer the AALC GUI start/pause/stop buttons.
 
 ---
 
-Q: I encountered the XXX theme pack, which led to the death of all members. Can I set it not to enter?
+Q: Can I still use the keyboard/mouse, or switch to another window while it runs?
 
-A: Yes, you can set it not to enter. Please try [Setting Theme Pack Weight](/README_EN.md#theme-package-weight-setting) on your own.
-
----
-
-Q: AALC does not automatically select the highest level of EXP and Thread
-
-A: AALC will automatically select the highest level of Luxcavation that you have cleared, so make sure you have cleared the highest level of Luxcavation once
+A: The recommended Linux setup is gamescope background mode: the game runs in gamescope's nested X11 and AALC injects input inside that display without taking desktop focus. Without gamescope it falls back to foreground mode, which focuses the game before input. See [Linux Usage](How_to_use_EN.md#linux-usage).
 
 ---
 
-Q: Where the numbers are supposed to be displayed in AALC, gibberish is displayed
+Q: I'm stuck on a screen / something is never recognized
 
-A: Please check the local language, it is currently known that if you use [Chinese (Simplified Chinese Characters, Hong Kong SAR)], this issue may occur.
-
-This problem does not affect normal use, and can be solved by filling in the numbers by yourself.
+A: Check whether night mode/color temperature is enabled; screenshots and OCR are sensitive to color changes. See [this issue](https://github.com/KIYI671/AhabAssistantLimbusCompany/issues/70).
 
 ---
 
-Q: When I open AALC, an error window pops up: no OPENSSL_Applink
+Q: A theme pack wiped my team. Can I prevent entering it?
 
-A: On your computer, delete the SSLKEYLOGFILE in Windows Settings - >Advanced System Settings - > environment variables and restart AALC
+A: Yes, configure the [theme-pack weights](/assets/doc/en/README_EN.md#theme-pack-weights).
 
 ---
 
-Q: This script webpage is inaccessible / How to unzip the script program after downloading / The script update check function cannot run / The game often has network issues.
+Q: AALC does not automatically select the highest EXP/Thread Luxcavation
 
-A: Use a search engine (such as Bing), or AI search (such as GPT) to query:
-- "How to solve the problem of inaccessible Github webpage"
-- "How to download files from Github"
-- "How to unzip files"
-- "How to use a accelerator"
+A: AALC only selects the highest Luxcavation you have already cleared. Clear the highest level manually in-game first.
+
+---
+
+Q: GitHub is inaccessible / image resource sync is slow
+
+A: On Linux, the image resource `Auto` source prefers GitHub and falls back to Gitee. If GitHub is unreachable, switch the image resource source to Gitee in Settings. Update the program with `git pull`.
+
+---
+
+## Linux
+
+Q: I see “checking resource source Gitee failed” at startup. Is that a problem?
+
+A: It is a non-fatal warning. AALC automatically falls back to GitHub. On Linux, the `Auto` source prefers GitHub and falls back to Gitee. If GitHub is also unavailable, switch the image resource source in Settings.
+
+---
+
+Q: Linux background mode does not work, or the game is brought to the foreground when input is sent.
+
+A: True background input requires the game to run inside gamescope/Xephyr (a nested X11 display). Check that Steam launch options use gamescope. If the game runs directly on the desktop XWayland display, select **Foreground** input mode instead.
+
+---
+
+Q: gamescope screenshots fail or are always black.
+
+A: gamescope screenshots use KDE/KWin ScreenShot2. Use KDE Plasma, do not minimize the gamescope window, and keep the outer window reasonably large. If it still fails, try fullscreen or resize the outer window.
+
+---
+
+Q: Resource sync wants to delete 87 images (Schemacraft/pass assets).
+
+A: The remote image-resource manifest may be older than the app repository; exact-mirror sync deletes local-only images. If you still need them, cancel the prompt or disable “Image resource auto sync” in Settings. If they were already deleted, restore them with `git checkout -- assets/images`.
+
+---
+
+Q: Linux says 7z is missing / resource archive extraction fails.
+
+A: Install system 7-Zip, for example `sudo zypper install 7zip` on openSUSE or `sudo apt install 7zip` on Debian/Ubuntu. On Linux, `utils/archive_7z.py` uses system `7z`/`7za`/`7zr`.
+
+---
+
+Q: How do I update AALC on Linux?
+
+A: Auto-update is disabled on Linux. Run `git pull` to update the source, then `uv sync --frozen` again. Image resource sync is separate and does not update the program code.
+
+---
+
+Q: Can I use MuMu or BlueStacks on Linux?
+
+A: No. The MuMu/BlueStacks integrations are Windows-only; Linux keeps only the generic ADB simulator option.
+
+---
+
+Q: Linux hotkeys (Ctrl+Q / Alt+P / Alt+R) sometimes do not work.
+
+A: Global hotkeys are limited under Wayland, especially when the game runs in gamescope. Use the AALC GUI start/pause/stop buttons instead.

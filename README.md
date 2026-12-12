@@ -2,7 +2,7 @@
 
 ![image](./assets/logo/my_icon_256.png)
 
-### AhabAssistantLimbusCompany
+### AhabAssistantLimbusCompany — Linux
 
 ### FACE THE <font color= #ff0000>S</font><font color= #b40001>I</font><font color= #690001>N</font>,SAVE THE <font color=#ffd700>E</font><font color=#f8da39>.</font><font color=#f1dd72>G</font><font color=#eae0aa>.</font><font color= #e3e3e3>O</font>
 
@@ -14,31 +14,21 @@
     </a>
 </div>
 <div>
-    <img alt="version" src="https://img.shields.io/github/v/release/KIYI671/AhabAssistantLimbusCompany?color=%239c080b&style=flat-square">
-    <img alt="download" src="https://img.shields.io/github/downloads/KIYI671/AhabAssistantLimbusCompany/total?style=flat-square&color=4096d8">
-</div>
-<div>
     <img alt="language" src="https://img.shields.io/badge/Language-Python-blue">
-    <img alt="platform" src="https://img.shields.io/badge/platform-Windows-blue?style=flat-square&color=4096d8">
+    <img alt="platform" src="https://img.shields.io/badge/platform-Linux-blue?style=flat-square&color=4096d8">
 </div>
 
 **简体中文** | [English](assets/doc/en/README_EN.md)
 
 遇到问题，请在提问前查看：[FAQ](assets/doc/zh/FAQ.md)
 
-  ---
-
-本项目为非科班出身、非计算机从业人员心血来潮的作品
-
-是一个掺杂了第三方项目、基于图像识别和文字识别技术实现的
-
-手游Limbus Company的PC端小助手
-
-可以帮助玩家自动完成日常任务、镜牢挑战等操作，一键护肝（~~除了写代码的~~）
-
-此项目旨在帮助大家减少Limbus游玩过程中反复枯燥的部分，从而更好地享受里面精彩的剧情、演出和机制
-
 </div>
+
+---
+
+本项目是 [AALC (AhabAssistantLimbusCompany)](https://github.com/KIYI671/AhabAssistantLimbusCompany) 的 Linux 移植版，基于图像识别和文字识别自动完成 Limbus Company 的日常任务、镜牢挑战等操作。
+
+Linux 版通过 Steam/Proton 运行游戏，并使用 **gamescope** 的嵌套 X11 进行后台截图与输入；不会抢占桌面焦点，也不会移动真实鼠标。
 
 ## 功能简介
 
@@ -49,36 +39,87 @@
   - 支持自定义队伍饰品体系选择
   - 支持镜牢主题包根据权重自动识别筛选
   - 配置智能路线规划（优先选择事件节点）
-
-- 仿MAA式GUI
-- 自动检查版本更新
-  - 自动下载最新版本
-  - 自动执行更新操作
+- 仿 MAA 式 GUI
 - 所见即所得，操作简单
 - 支持多分辨率游戏窗口执行
-- 支持在任务完成后，执行自动关闭游戏或关机等操作
+- 支持任务完成后自动关闭游戏、睡眠/休眠/锁屏/关机等操作
 
 ### 特色功能
 
 - 自动选队，有两种模式：
-  - 根据OCR获取队伍名称选择队伍（必须保持初始队伍名称，如【TEAM #1】）
+  - 根据 OCR 获取队伍名称选择队伍（必须保持初始队伍名称，如【TEAM #1】）
   - 根据队伍序号选择队伍
 - 镜牢根据权重自动选择主题包
-- 支持使用英语（EN），简体中文（zh_cn）作为游戏语言时运行
+- 支持英语（EN）和简体中文（zh_cn）作为游戏语言
 - 客制化的镜牢刷取体验
 
-关于镜牢配队的自定义设置和流程加速，请见[AALC进阶使用指南](/assets/doc/zh/Custom_setting.md)
+关于镜牢配队的自定义设置和流程加速，请见 [AALC 进阶使用指南](/assets/doc/zh/Custom_setting.md)。
 
 ---
 
-## 下载方式
+## 环境要求
 
-点击[Releases](https://github.com/KIYI671/AhabAssistantLimbusCompany/releases)
-并下载最新版中命名为【AALC-Vx.x.x】的文件，解压后运行AALC.exe即可。
+- Linux x86_64
+- Python 3.12+，推荐使用 [uv](https://docs.astral.sh/uv/)
+- Steam + Proton（Limbus Company 为 Windows 游戏）
+- `gamescope`（后台输入）
+- KDE Plasma（推荐 Wayland；gamescope 截图依赖 KWin ScreenShot2）
+- 系统 `7z`（图片资源同步/解压资源包；Linux 包名通常为 `7zip` 或 `p7zip`）
+- 可选：`notify-send`（桌面通知）
 
-因为技术力不足，还搞了GUI和使用第三方OCR，所以导致文件比较大
+## 安装与运行
 
-**注意**：Release基于x86_64架构，Windows系统。对于Arm架构（如苹果M系列芯片，树莓派等），RISCV架构和Mac系统暂不支持。Linux 可通过源码运行（需要 gamescope 提供嵌套 X11 以实现后台输入），详见下方 **Linux 支持** 章节。也欢迎作为开发者提交PR进行多平台适配。
+```bash
+git clone https://github.com/hx507/AhabAssistantLimbusCompanyForLinux
+cd AhabAssistantLimbusCompanyForLinux
+uv sync --frozen
+uv run main.py
+
+# 更新
+git pull
+uv sync --frozen
+```
+
+也可以使用 pip：
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python main.py
+```
+
+Linux 依赖安装示例：
+
+```bash
+# openSUSE
+sudo zypper install gamescope 7zip
+
+# Debian/Ubuntu（包名可能不同）
+sudo apt install gamescope 7zip
+```
+
+## 启动游戏
+
+在 Steam 中为 Limbus Company 设置启动选项。**内部分辨率**（`-W/-H`）必须与 AALC 的“窗口大小”设置一致；外层窗口（`-w/-h`）可以随意缩放：
+
+```bash
+# 1080p
+gamescope -W 1920 -H 1080 -w 1920 -h 1080 -- %command%
+
+# 显示器原生 4K（AALC 窗口大小请选择 3840*2160）
+gamescope -W 3840 -H 2160 -w 2560 -h 1440 -- %command%
+```
+
+如果希望外层窗口也使用原生分辨率，把 `-w/-h` 改成与 `-W/-H` 相同即可；也可以使用 `-f` 全屏。
+
+AALC 会读取游戏的实际客户区大小，不写死 1920×1080。任务启动时如果检测到游戏分辨率与配置不同，会自动采用游戏当前分辨率并在日志中提示；也可以在设置界面手动选择“窗口大小”。
+
+### 建议的游戏设置
+
+- 建议使用 1920×1080 或更高分辨率运行。
+- 设置 → 图像：材质质量和渲染比例设为高，普通 FPS 和战斗 FPS 设为 60，后处理设为关闭。
+- 如果开启了 Steam 性能覆盖层，请避免遮挡游戏画面。
+- 脚本支持简体中文游戏语言，但仅支持零协的中文本地化语言包与字体。
 
 ---
 
@@ -86,50 +127,57 @@
 
 ### [堂吉诃德都能学会的操作方法](/assets/doc/zh/How_to_use.md)
 
-### 其他说明
+### 操控方式
 
-在脚本执行过程可以使用 **CTRL+Q** 按键终止脚本进程（此操作可能导致脚本再次启动时出现问题，可以通过重启脚本程序解决）
+设置 → 游戏设置 → 操控方式：
 
-同时 **ALT+P** 可以暂停脚本，**ALT+R** 可以恢复脚本
+- **后台模式（gamescope 嵌套 X11）**：推荐。游戏需要运行在 gamescope/Xephyr 中，AALC 在嵌套显示内发送 XTest 输入，不占用桌面焦点。
+- **前台模式**：输入前激活游戏窗口，适用于游戏直接运行在桌面 XWayland、没有嵌套显示的情况。
 
-以上快捷键均可以通过设置界面内的**快捷键设置**选项卡更改
+### 快捷键
 
-其他没什么需要说明的，所见即所得
+任务运行过程中可以使用 **CTRL+Q** 终止、**ALT+P** 暂停、**ALT+R** 恢复。快捷键可在设置界面修改。
 
-如果发现问题，可以通过 [Issue](https://github.com/KIYI671/AhabAssistantLimbusCompany/issues) 反馈
-
-当然也欢迎提交 [PR](https://github.com/KIYI671/AhabAssistantLimbusCompany/pulls)
+Wayland 下全局快捷键可能受限（尤其是 gamescope 窗口），此时请使用界面上的开始/暂停/停止按钮。
 
 ### 主题包权重设置
 
-运行一次脚本后，会自动创建一个 **_“theme_pack_list.yaml”_** 文件，该文件用于设置主题包的权重</br>
-使用记事本或者其他文本编辑器打开后，可以仿照格式自行配置主题包权重，或自行添加主题包识别文字
+运行一次 AALC 后会生成 **_“theme_pack_list.yaml”_**，用于设置主题包权重和识别文字：
 
-#### 修改流程
+- 运行一次 AALC
+- 编辑项目目录下的 `theme_pack_list.yaml`
+- 重新启动 AALC
 
-- 先运行一次AALC.exe（新用户）
-- AALC文件夹下出现theme_pack_list.yaml文件
-- 修改theme_pack_list.yaml文件
-- 修改后重新启动AALC
-
-文件格式参考以下图片所示
+文件格式参考：
 
 ![image](/assets/doc/image/theme_list.png)
 
-### 后台运行
+### 图片资源同步
 
-- **需要后台运行或多显示器可以尝试 [远程本地多用户桌面](https://www.bilibili.com/read/cv24286313/)**
-- **以上教程中所有相关文件：[下载链接](https://github.com/CHNZYX/asu_version_latest/releases)**
-- **相关文件也可以前往教程作者 [主页-动态页](https://space.bilibili.com/26715033/dynamic) 从置顶中获取**
+图片资源同步会精确镜像远端 `AALCImageResources` 仓库：
+
+- Linux 上 `Auto` 源优先 GitHub，失败时回退 Gitee。
+- 需要系统 `7z`。
+- 如果远端清单比本地 app 仓库旧，同步可能删除本地较新的图片（例如图式构筑素材）。不需要时请在弹窗中取消，或在设置中关闭“图片资源自动同步”。
+
+### 定时任务与自启动
+
+- 每日任务使用 `systemd --user` 定时器。
+- 开机自启使用 `~/.config/autostart`。
+- Linux 上自动更新已禁用，请使用 `git pull` 更新程序。
+
+### 模拟器
+
+Linux 仅保留通用 ADB 模拟器选项；MuMu/BlueStacks 集成仅适用于 Windows，本 fork 不提供。
+
+---
 
 ## 注意事项
 
-- 建议使用 1920 \* 1080 和 2160 \* 1440 的分辨率运行</br> 未测试屏幕小于1920 * 1080的情况，不太建议在小于该分辨率下使用
-- **请将设置-图像中的材质质量和渲染比例设为高，普通FPS和战斗FPS均设为60，后处理设为关闭**以便于软件进行识别。若设备性能无法满足也请尽量将
-  **渲染比例设为高**，否则软件识别可能存在困难。
-- 游戏程序将在脚本启动后，被设置为窗口模式，中间如果出现切换全屏后又退出的行为，是正常的行为，无需担心
-- 如果您启动了 steam 或其他软件的性能展示功能，应尽量避免遮盖游戏画面，否则可能导致脚本使用过程出现问题
-- 脚本支持使用简体中文作为游戏语言时运行，但仅支持使用零协的中文本地化语言包与字体
+- 不要把 gamescope 窗口最小化，否则 KWin ScreenShot2 截图可能失败或变黑。
+- 游戏程序会在脚本启动后被设置为窗口模式；中途切换全屏再退出属于正常行为。
+- 脚本不需要管理员权限。
+- 游戏语言、分辨率和画面设置会影响识别效果；请尽量保持一致。
 
 ---
 
@@ -139,14 +187,12 @@
 
 若您遇到商家使用本软件进行代练并收费，可能是设备与时间等费用，产生的问题及后果与本软件无关。
 
-配置了获取管理员权限的代码，是为了确保运行顺利
+该项目除检查更新与公告展示功能外，纯离线运行；Linux 版禁用了程序自动更新。
 
-该项目除了检查更新与公告展示功能外，纯离线运行
-
-软件图标素材来源网图，不属于 AGPL v3 协议开源的内容，如有侵权，请及时联系作者删除
+软件图标素材来源网图，不属于 AGPL v3 协议开源的内容，如有侵权，请及时联系作者删除。
 
 部分图像与音频素材来自 [边狱巴士中文WIKI](https://limbuscompany.huijiwiki.com/wiki/)
-与 [月海伦娜](https://yuehailunna.lofter.com/) ，应要求进行声明
+与 [月海伦娜](https://yuehailunna.lofter.com/) ，应要求进行声明。
 
 用户在使用过程中需自行遵守相关平台的使用规则与服务条款。因使用本软件可能导致的游戏账号封禁、违规行为等一切后果，作者概不负责。用户需对自身行为负责，并承担使用本软件可能带来的所有风险。
 
@@ -170,25 +216,21 @@
 
 ### 单独致谢
 
-AALC的项目离不开以下开源项目的帮助
+AALC 的项目离不开以下开源项目的帮助
 
 | 项目      | 链接                                                                                | -                                         |
 |---------|-----------------------------------------------------------------------------------|-------------------------------------------|
 | LALC    | [LixAssistantLimbusCompany](https://github.com/HSLix/LixAssistantLimbusCompany)   | 感谢大佬的开源，让我能通过一步步跟进重写大佬的项目，从而学习、开始自己的项目    |
 | OCR文字识别 | [PaddleOCR-json](https://github.com/hiroi-sora/PaddleOCR-json)                    | 没有它就没有自动识别队伍、自动识别镜牢主题包的功能                 |
-| 图形界面组件库 | [PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)             | 虽然只是用到了基础的部件，没怎么开发潜力，但是基础的部件已经让GUI的美观性UP了 |
+| 图形界面组件库 | [PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)             | 虽然只是用到了基础的部件，没怎么开发潜力，但是基础的部件已经让 GUI 的美观性 UP 了 |
 | 三月七小助手  | [March7thAssistant](https://github.com/moesnow/March7thAssistant)                 | 从大佬这里学到了挺多                                |
 | BAAS    | [blue_archive_auto_script](https://github.com/pur1fying/blue_archive_auto_script) | 从大佬这里学习了模拟器相关代码                           |
 
-[ChineseFont.ttf](./assets/app/fonts/ChineseFont.ttf)文件来源于[更纱黑体](https://github.com/be5invis/Sarasa-Gothic)，该部分代码遵循 **SIL Open Font License** 许可证。
+[ChineseFont.ttf](./assets/app/fonts/ChineseFont.ttf) 文件来源于 [更纱黑体](https://github.com/be5invis/Sarasa-Gothic)，该部分代码遵循 **SIL Open Font License** 许可证。
 
 ### 统一致谢
 
-直接或间接参与到本软件开发的所有人员
-
-包括在网络上分享各种教程的大佬们
-
-还有开源自己代码的巨佬们！
+直接或间接参与到本软件开发的所有人员，包括在网络上分享各种教程的大佬们，还有开源自己代码的巨佬们。
 
 ---
 
@@ -200,119 +242,35 @@ AALC的项目离不开以下开源项目的帮助
   <img src="https://contrib.rocks/image?repo=KIYI671/AhabAssistantLimbusCompany" />
 </a>
 
+Linux 移植与适配：见本 fork 的提交记录。
+
 ## 未来计划
 
 - [ ] 运行结束后统计获取的通行证等级和经验卡数量、纽数量
 - [ ] 自适应窗口位置，可以不用左上角
-- [ ] 将运行期间的统计生成为excel文件或图表，提高可阅读性
+- [ ] 将运行期间的统计生成为 Excel 文件或图表，提高可阅读性
 - [ ] 完善代码函数注释文档
-- [ ] 针对主题包配置提供GUI
-- [ ] 持续修复BUG
+- [ ] 针对主题包配置提供 GUI
+- [ ] 提供 Linux 二进制发布包
+- [ ] 持续修复 BUG
 - [ ] ……
 
 ---
 
-## 源码运行
+## 构建与开发
 
-如果你是完全不懂的小白，请通过上面的方式下载安装，不用往下看了。
-
-### 使用 uv (推荐)
-
-```ps1
-# 克隆仓库
-git clone https://github.com/KIYI671/AhabAssistantLimbusCompany
-cd AhabAssistantLimbusCompany
-# 通过uv下载依赖, uv工具自行下载
-uv sync --frozen
-uv run main.py
-
-# 更新
-git pull
-```
-
-### 使用 pip (不包含dev工具)
-
-```ps1
-# 克隆仓库
-git clone https://github.com/KIYI671/AhabAssistantLimbusCompany
-cd AhabAssistantLimbusCompany
-# 请使用版本高于 3.13 的 Python 二进制程序 (含GIL)
-pip install -r requirements.txt
-python main.py
-
-# 更新
-git pull
-```
-
----
-
-## Linux 支持（实验性）
-
-Linux 版本通过 `gamescope` 的嵌套 X11 实现真正的后台输入，不会抢占桌面焦点，也不会移动真实鼠标。
-
-### 环境要求
-
-- Python 3.13（推荐使用 [uv](https://docs.astral.sh/uv/)）
-- Steam + Proton（Limbus Company 为 Windows 游戏）
-- KDE Plasma Wayland（推荐）或 X11
-- `gamescope`
-- 可选：`notify-send`（桌面通知）；图片资源同步需要系统 `7z`（Linux 包名通常为 `7zip` 或 `p7zip`）
-
-### 启动游戏
-
-在 Steam 中为 Limbus Company 设置启动选项。**内部分辨率**（`-W/-H`）必须与 AALC 的“窗口大小”设置一致；外层窗口（`-w/-h`）可以随意缩放：
-
-```bash
-# 1080p
-gamescope -W 1920 -H 1080 -w 1920 -h 1080 -- %command%
-
-# 显示器原生 4K（AALC 窗口大小请选择 3840*2160）
-gamescope -W 3840 -H 2160 -w 2560 -h 1440 -- %command%
-```
-
-如果希望外层窗口也使用原生分辨率，把 `-w/-h` 改成与 `-W/-H` 相同即可；也可以使用 `-f` 全屏。AALC 会自动读取游戏的实际客户区大小，不写死 1920×1080。
-
-### 运行
-
-```bash
-uv sync
-uv run main.py
-
-# 或者
-pip install -r requirements.txt
-python main.py
-```
-
-首次运行时，如果检测到 gamescope 内部分辨率与 AALC 设置不同，AALC 会自动采用游戏当前分辨率并在日志中提示。也可以在设置界面手动选择“窗口大小”。
-
-### Linux 下的行为差异
-
-- **后台模式**需要 gamescope/Xephyr 等嵌套 X11。游戏直接运行在桌面 XWayland 时，只能使用前台模式（输入前会激活游戏窗口）。
-- 自动更新在 Linux 上禁用，请使用 `git pull` 更新。
-- 每日任务使用 `systemd --user` 定时器；开机自启使用 `~/.config/autostart`。
-- 模拟器模式仅保留通用 ADB（MuMu/BlueStacks 仍为 Windows 专用）。
-- HDR 检测与 Windows 通知为 Windows 专用；Linux 使用 `notify-send`。
-- 截图：普通 X11 窗口使用 XGetImage；gamescope 窗口通过 KWin ScreenShot2 捕获并按游戏实际分辨率归一化。
-
----
-
-## 构建指南
-
-- 参考 [构建指南](assets/doc/zh/build_guide.md)
-
----
+- [构建指南](assets/doc/zh/build_guide.md)（Linux 以源码运行为主）
+- [开发指南](assets/doc/zh/develop_guide.md)
+- [上游合并指南](UPSTREAM_MERGE.md)（给后续维护者/Agent）
+- 多语言（i18n）：参考 [多语言支持](assets/doc/zh/translateGuide.md)
 
 ## 参与开发
 
-- 参与程序[开发](assets/doc/zh/develop_guide.md)（施工中）
-- 多语言 (i18n)：参考 [多语言支持](assets/doc/zh/translateGuide.md)
-
----
+- 本 fork：<https://github.com/hx507/AhabAssistantLimbusCompanyForLinux>
+- 上游项目：<https://github.com/KIYI671/AhabAssistantLimbusCompany>
+- 合并上游改动前请先阅读 [UPSTREAM_MERGE.md](UPSTREAM_MERGE.md)
+- 发现问题请在本 fork 的 [Issue](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/issues) 反馈，欢迎提交 PR。
 
 ## 最后
 
-如果你觉得该软件对你有帮助，请点个Star吧。
-
-希望有大佬对这个项目进行一波指点或者优化，或者更进一步一起完善这个项目。
-
-希望这个软件能帮助大家减少Limbus游玩过程中反复乏味的部分，享受里面精彩的剧情、演出和机制。
+如果你觉得该软件对你有帮助，请点个 Star 吧。希望这个 Linux 移植版能帮助大家减少 Limbus 游玩过程中反复枯燥的部分，更好地享受剧情、演出和机制。

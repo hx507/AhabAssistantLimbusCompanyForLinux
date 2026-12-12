@@ -1,12 +1,10 @@
 <div align="center">
 
-![image](../../assets/logo/my_icon_256.png)
+![image](../../logo/my_icon_256.png)
 
-<br>
+### AhabAssistantLimbusCompany — Linux
 
-# AhabAssistantLimbusCompany
-
-## FACE THE <font color= #ff0000>S</font><font color= #b40001>I</font><font color= #690001>N</font>,SAVE THE <font color=#ffd700>E</font><font color=#f8da39>.</font><font color=#f1dd72>G</font><font color=#eae0aa>.</font><font color= #e3e3e3>O</font>
+### FACE THE <font color= #ff0000>S</font><font color= #b40001>I</font><font color= #690001>N</font>,SAVE THE <font color=#ffd700>E</font><font color=#f8da39>.</font><font color=#f1dd72>G</font><font color=#eae0aa>.</font><font color= #e3e3e3>O</font>
 
 ---
 <br>
@@ -16,273 +14,88 @@
     </a>
 </div>
 <div>
-    <img alt="version" src="https://img.shields.io/github/v/release/KIYI671/AhabAssistantLimbusCompany?color=%239c080b&style=flat-square">
-    <img alt="download" src="https://img.shields.io/github/downloads/KIYI671/AhabAssistantLimbusCompany/total?style=flat-square&color=4096d8">
-</div>
-<div>
     <img alt="language" src="https://img.shields.io/badge/Language-Python-blue">
-    <img alt="platform" src="https://img.shields.io/badge/platform-Windows-blue?style=flat-square&color=4096d8">
+    <img alt="platform" src="https://img.shields.io/badge/platform-Linux-blue?style=flat-square&color=4096d8">
 </div>
 
 [简体中文](/README.md) | **English**
 
-Encountering problems? Please check the [FAQ](/assets/doc/en/FAQ_EN.md) before asking questions.
-
----
-
-This project is the brainchild of a non-computer professional.
-
-It is a third-party project based on image recognition and text recognition technology
-
-A PC assistant for the mobile game Limbus Company
-
-It can help players automatically complete daily tasks, mirror dungeon challenges and other operations, one-click liver
-protection
-
-This project aims to help you reduce the repetitive and boring parts of Limbus's gameplay, so that you can better enjoy
-the exciting story, performances, and mechanics inside
-
-<br>
+See the [FAQ](FAQ_EN.md) before asking for help.
 
 </div>
 
-## Function Introduction
+---
 
-- **Automatic Daily**: Automatically swipe experience books, new books, receive daily/weekly rewards, and receive emails
-- **LUNACY to physical**: Automatically identify and use LUNACY for physical strength, and automatically synthesize
-  enkephalin module (cake)
-- **Automatic Mirror Dungeons**: fully automatic Dungeons time
-  - Support multi-team rotation and round-robin battles
-  - Supports custom team accessories system selection
-  - Support mirror dungeon theme pack to automatically identify and filter based on weight
-  - Configure intelligent route planning (prioritize event nodes)
+This is the Linux port of [AALC (AhabAssistantLimbusCompany)](https://github.com/KIYI671/AhabAssistantLimbusCompany), an image/OCR-based automation helper for Limbus Company.
 
-- Imitation of MAA style GUI
-- Automatic version update
-  - Automatically download the latest version
-  - Automatically execute update operations
-- What You See Is What You Get.
-- Supports multi-resolution window execution.
-- Supports automatically closing the game or shutting down the computer after the task is completed
+The Linux build runs the game through Steam/Proton and uses a **gamescope** nested X11 display for background screenshots and input. It does not steal desktop focus or move the real mouse.
 
-### Special Features
+## Features
 
-- Automatic team selection, there are two modes:
-  - Select a team based on get a team name from OCR (the initial team name must be maintained, e.g. [TEAM #1])
-  - Select a team based on their serial number
-- The Mirror Dungeon automatically selects theme packs based on weights
-- Supports running with English (EN) and Chinese Simplified (zh_cn) as the game language
-- Customized Mirror Dungeon experience
+- **Daily automation**: EXP/Thread Luxcavation, daily/weekly rewards, mail
+- **Lunacy to Enkephalin**: automatic conversion and module crafting
+- **Mirror Dungeon automation**
+  - Multiple teams and battle loops
+  - Per-team E.G.O gift/status preferences
+  - Weighted theme-pack selection
+  - Route planning that prefers event nodes
+- MAA-style GUI
+- Multi-resolution game windows
+- Optional after-run actions: close game, sleep/hibernate/lock/shutdown
 
-For custom settings and process acceleration for Mirror Dungeon team composition, please see [AALC Advance Team Setting](/assets/doc/en/Custom_setting_EN.md)
+### Highlights
+
+- Team selection by OCR name (keep default names like `TEAM #1`) or by index
+- Weighted Mirror Dungeon theme-pack selection
+- English (`EN`) and Simplified Chinese (`zh_cn`) game languages
+- Custom Mirror Dungeon flow settings
+
+See the [advanced settings guide](Custom_setting_EN.md).
 
 ---
 
-## How to download
+## Requirements
 
-Click [Releases](https://github.com/KIYI671/AhabAssistantLimbusCompany/releases) and download the file called
-【AALC-Vx.x.x】 in the latest version, unzip it and run AALC.exe.
+- Linux x86_64
+- Python 3.12+, [uv](https://docs.astral.sh/uv/) recommended
+- Steam + Proton
+- `gamescope` (background input)
+- KDE Plasma (Wayland recommended; gamescope screenshots use KWin ScreenShot2)
+- System `7z` for image resource sync (package name is usually `7zip` or `p7zip`)
+- Optional: `notify-send` for desktop notifications
 
-Because of the lack of technical power, I also engaged in GUI and used third-party OCR, so the file size is relatively
-large
+## Install and run
 
-**Note**: The Release is based on the x86_64 architecture for Windows systems. It currently does not support Arm architecture (such as Apple M-series chips, Raspberry Pi, etc.), RISCV architecture, or Mac systems. Linux can run from source (gamescope is required for true background input); see **Linux support** below. Contributions as a developer to submit PRs for multi-platform adaptation are also welcome.
-
----
-
-## Instructions for use
-
-### [A maneuver that even Don Quixote could learn](/assets/doc/en/How_to_use_EN.md)
-
-### Other Notes
-
-During script execution you can use **CTRL+Q** keys to terminate the script process (this may cause problems when the
-script is restarted, which can be solved by restarting the script program).
-
-At the same time **ALT+P** can pause the script, **ALT+R** can resume the script
-
-The above shortcuts can all be modified in the **Shortcut Settings** tab within the settings interface.
-
-There is nothing to explain, what you see is what you get.
-
-If you find any problems (except for the team numbering problem below), you can report them
-to [Issue](https://github.com/KIYI671/AhabAssistantLimbusCompany/issues).
-
-Of course, you are also welcome to submit [Pull Request](https://github.com/KIYI671/AhabAssistantLimbusCompany/pulls)
-
-### Theme package weight setting
-
-When the script is run once, a _"theme_pack_list.yaml"_ file is automatically created, which is used to set the weight
-of the theme package</br>
-After opening it with Notepad or other text editors, you can configure the weight of the theme package according to the
-format, or add the theme package to recognize the text
-
-#### Modify the process
-
-- Run the AALC.exe once first (for new users)
-- A theme_pack_list.yaml file appears in the AALC folder
-- Modify theme_pack_list.yaml file
-- Restart AALC after modification
-
-The file format is shown in the following picture.
-
-![image](/assets/doc/image/theme_list.png)
-
-### Running in the background
-
-- This section is currently unsupported for this language.
-- **Need to run in the background or have multiple monitors
-  try [Remote Local Multi-User Desktop](https://www.bilibili.com/read/cv24286313/)**
-- **All related files in the above tutorials: [download link](https://github.com/CHNZYX/asu_version_latest/releases)**
-- **Related files can also be obtained by going to the tutorial
-  author's [Home - Dynamic Page](https://space.bilibili.com/26715033/dynamic) from the top**.
-
-## Attention
-
-- It is recommended to run with resolutions of 1920 \* 1080 and 2160 \* 1440</br> The screen is less than 1920 * 1080 is
-  not tested, it is not recommended to use it at resolutions less than that
-- **Please set Material Quality and Render Ratio in Settings-Image to High, Normal FPS and Combat FPS to 60, and
-  Post-Processing to Off** to facilitate software recognition. If the performance of the device cannot be met, please
-  also try to set the **rendering ratio to high**, otherwise the software may have difficulty in recognizing it.
-- The game program will be set to window mode after the script starts, and if there is a behavior of switching to the
-  full screen and then exiting in the middle, it is normal behavior, so there is no need to worry
-- If you have enabled the performance display feature of Steam or other software, you should try not to obscure the game
-  screen, as this may cause problems with the scripting process
-
----
-
-## Declaration
-
-This software is open source, free of charge, for learning and communication purposes only.
-
-If you encounter merchants use this software to practice on behalf of and charge, may be equipment and time and other
-costs, problems and consequences have nothing to do with this software.
-
-The code to get administrator privileges is configured to ensure smooth operation
-
-In addition to checking updates and displaying announcements, the project runs purely offline
-
-Software icon material from the source of network graphics, does not belong to the AGPL v3 agreement open source
-content, if any infringement, please contact the author to delete in a timely manner
-
-Some images and audio materials are from [Limbus Company Chinese WIKI](https://limbuscompany.huijiwiki.com/wiki/)
-and [Yue Helena](https://yuehailunna.lofter.com/), and are disclosed upon request
-
-Users are required to comply with the rules of use and terms of service of the relevant platform in the process of use.
-Due to the use of this software may lead to the game account ban, illegal behavior and all the consequences, the author
-is not responsible. Users are responsible for their own behavior and bear all risks that may be brought about by the use
-of this software.
-
----
-
-## Sample Diagrams
-
-(The picture is for reference only, please refer to the example)
-
-### Start screen
-
-![image](/assets/doc/image/README1_en.png)
-
-### The Mirror Dungeon team setup screen
-
-![image](/assets/doc/image/README2_en.png)
-
----
-
-## Acknowledgements
-
-### Individual acknowledgements
-
-The AALC project could not have been possible without the help of the following open source projects
-
-| projects                              | links                                                                             | introduction                                                                                                                                |
-|---------------------------------------|-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| LALC                                  | [LixAssistantLimbusCompany](https://github.com/HSLix/LixAssistantLimbusCompany)   | Thanks to the big guy's open source, so I can learn and start my own project by rewriting the big guy's project with step-by-step follow-up |
-| OCR Text Recognition                  | [PaddleOCR-json](https://github.com/hiroi-sora/PaddleOCR-json)                    | Without it there would be no auto-recognition of teams, auto-recognition of Mirror Jail theme packs                                         |
-| Graphical Interface Component Library | [PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)             | Although only used the basic components, not much development potential, but the basic components have made the GUI aesthetics UP           |
-| March7thAssistant                     | [March7thAssistant](https://github.com/moesnow/March7thAssistant)                 | Learned quite a bit from the big guy here                                                                                                   |
-| BAAS                                  | [blue_archive_auto_script](https://github.com/pur1fying/blue_archive_auto_script) | I learned the simulator-related code from the big guy here                                                                                  |
-
-The file [ChineseFont.ttf](./assets/app/fonts/ChineseFont.ttf) is sourced from [Sarasa-Gothic](https://github.com/be5invis/Sarasa-Gothic), This portion of the code adheres to the **SIL Open Font License** license.
-
-### Uniform acknowledgements
-
-All the people who are directly or indirectly involved in the development of this software
-
-Including the people who shared their tutorials on the web.
-
-And the giants who open-sourced their own code!
-
----
-
-## Contributors
-
-Thanks to the following developers for their outstanding contributions to AALC:
-
-<a href="https://github.com/KIYI671/AhabAssistantLimbusCompany/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=KIYI671/AhabAssistantLimbusCompany" />
-</a>
-
-## Future plans
-
-- [ ] Count the number of pass levels after the run.
-- [ ] Adapt more window position.
-- [ ] Generate excel file or chart for stats during runtime to improve readability.
-- [ ] Improve the code function commentation documentation
-- [ ] Provides a GUI for theme package configuration
-- [ ] Continuously fix bugs
-- [ ] ......
-
----
-
-## Run the source code
-
-If you don't understand it at all, please download and install it through the above method, and you don't have to look
-down.
-
-### Using uv (Recommended)
-
-```ps1
-# Clone the repository
-git clone https://github.com/KIYI671/AhabAssistantLimbusCompany
-cd AhabAssistantLimbusCompany
-# Download dependencies via uv (uv tool needs to be installed separately)
+```bash
+git clone https://github.com/hx507/AhabAssistantLimbusCompanyForLinux
+cd AhabAssistantLimbusCompanyForLinux
 uv sync --frozen
 uv run main.py
 
 # Update
 git pull
+uv sync --frozen
 ```
 
-### Using pip (Excludes dev packages)
+Or with pip:
 
-```ps1
-# Clone the repository
-git clone https://github.com/KIYI671/AhabAssistantLimbusCompany
-cd AhabAssistantLimbusCompany
-# Please use a Python binary with version higher than 3.13 (with GIL)
+```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 python main.py
-
-# Update
-git pull
 ```
 
----
+Example Linux dependencies:
 
-## Linux support (experimental)
+```bash
+# openSUSE
+sudo zypper install gamescope 7zip
 
-The Linux build uses **gamescope** to give the game a nested X11 display. Input is injected inside that display with XTest, so it reaches the game without stealing desktop focus or moving the real mouse.
+# Debian/Ubuntu (package names may differ)
+sudo apt install gamescope 7zip
+```
 
-### Requirements
-
-- Python 3.13 (uv recommended)
-- Steam + Proton
-- KDE Plasma Wayland (recommended) or X11
-- `gamescope`
-- Optional: `notify-send` (desktop notifications); image resource sync requires system `7z` (package name is usually `7zip` or `p7zip`)
-
-### Launch the game
+## Launch the game
 
 Set Steam launch options for Limbus Company. The **internal** resolution (`-W/-H`) must match AALC's window-size setting; the outer window (`-w/-h`) can be resized freely:
 
@@ -290,48 +103,162 @@ Set Steam launch options for Limbus Company. The **internal** resolution (`-W/-H
 # 1080p
 gamescope -W 1920 -H 1080 -w 1920 -h 1080 -- %command%
 
-# 4K native (select 3840*2160 in AALC)
+# Native 4K (select 3840*2160 in AALC)
 gamescope -W 3840 -H 2160 -w 2560 -h 1440 -- %command%
 ```
 
-Use matching `-w/-h` values (or `-f`) if you want the outer window at native resolution. AALC reads the actual client size; nothing is hardcoded to 1080p. If the game's current resolution differs from the configured one, AALC adopts the game resolution automatically.
+Use matching `-w/-h` values (or `-f`) for a native-resolution outer window.
 
-### Run
+AALC reads the actual client size; nothing is hardcoded to 1080p. If the game resolution differs when a task starts, AALC adopts it automatically. You can also select the window size manually in Settings.
 
-```bash
-uv sync
-uv run main.py
-```
+### Recommended game settings
 
-### Linux differences
-
-- True background input requires gamescope/Xephyr. If the game runs directly on the desktop XWayland display, only foreground mode is available (the game window is focused before input).
-- Auto-update is disabled; use `git pull`.
-- Daily tasks use `systemd --user` timers; autostart uses `~/.config/autostart`.
-- Only the generic ADB simulator option is available (MuMu/BlueStacks remain Windows-only).
-- HDR detection and Windows toasts are Windows-only; Linux uses `notify-send`.
-- Screenshots use XGetImage for normal X11 windows and KWin ScreenShot2 for gamescope windows, normalized to the game's real client size.
+- Run at 1920×1080 or higher.
+- Settings → Image: Material Quality and Render Scale High, Normal/Combat FPS 60, Post-Processing Off.
+- Avoid covering the game with the Steam performance overlay.
+- Simplified Chinese is supported only with the Zero Association localization pack and font.
 
 ---
 
-## Build guide
+## Usage
 
-- References [build guide](build_guide_EN.md)
+### [How to use](How_to_use_EN.md)
+
+### Input modes
+
+Settings → Game Settings → Input mode:
+
+- **Background (gamescope nested X11)**: recommended. The game runs inside gamescope/Xephyr; AALC injects XTest input into the nested display without taking desktop focus.
+- **Foreground**: activates the game window before input; use it when the game runs directly on the desktop XWayland display.
+
+### Hotkeys
+
+**CTRL+Q** stops the task, **ALT+P** pauses, and **ALT+R** resumes. Hotkeys can be changed in Settings.
+
+Global hotkeys may be limited under Wayland, especially with gamescope; use the GUI start/pause/stop buttons if needed.
+
+### Theme-pack weights
+
+Running AALC once creates `theme_pack_list.yaml`. Edit it to configure theme-pack weights and recognition text, then restart AALC. See the example image in the [Chinese README](/README.md#主题包权重设置).
+
+### Image resource sync
+
+Image resource sync mirrors the remote `AALCImageResources` repository exactly:
+
+- On Linux, `Auto` prefers GitHub and falls back to Gitee.
+- System `7z` is required.
+- If the remote manifest is older than the local app repository, sync may delete newer local images (for example Schemacraft assets). Cancel the prompt or disable “Image resource auto sync” if you want to keep them.
+
+### Scheduled tasks and autostart
+
+- Daily tasks use `systemd --user` timers.
+- Autostart uses `~/.config/autostart`.
+- Auto-update is disabled on Linux; update with `git pull`.
+
+### Emulator
+
+Only the generic ADB emulator option is available on Linux. MuMu/BlueStacks integrations are Windows-only and are not part of this fork.
 
 ---
 
-## Join Us
+## Notes
 
-- Development Participation(Document Under Construction)
-- Translation Support: Refer to [Translation Guide](translateGuide.md)
+- Do not minimize the gamescope window; KWin ScreenShot2 captures may fail or turn black.
+- The game is switched to windowed mode when a task starts; temporary fullscreen transitions are normal.
+- Administrator/root privileges are not required.
+- Game language, resolution, and image settings affect recognition; keep them consistent.
 
 ---
 
-## At last
+## Declaration
 
-If you found the software helpful, please click Star.
+This software is open source and free, for learning and communication only.
 
-I hope that there will be a big guy to guide or optimize this project, or further improve this project together.
+If a merchant charges you for using this software, the equipment/time costs and any consequences are unrelated to this project.
 
-Hopefully, this app will help you reduce the tedious part of playing Limbus and enjoy the wonderful story, performances,
-and mechanics inside.
+Except for update checks and announcements, the program runs offline; program auto-update is disabled on Linux.
+
+The software icon is from the internet and is not part of the AGPL v3 licensed content. If there is an infringement, please contact the author for removal.
+
+Some images and audio come from the [Limbus Company Chinese Wiki](https://limbuscompany.huijiwiki.com/wiki/) and [月海伦娜](https://yuehailunna.lofter.com/).
+
+Users must follow the relevant platform rules and terms of service. The author is not responsible for game account bans or other consequences caused by using this software. You are responsible for your own actions and risks.
+
+---
+
+## Screenshots
+
+(For reference only; actual UI may differ.)
+
+### Main window
+
+![image](../image/README1_en.png)
+
+### Mirror Dungeon team settings
+
+![image](../image/README2_en.png)
+
+---
+
+## Acknowledgements
+
+### Individual acknowledgements
+
+AALC would not exist without these open-source projects:
+
+| Project | Link | Note |
+|---------|------|------|
+| LALC | [LixAssistantLimbusCompany](https://github.com/HSLix/LixAssistantLimbusCompany) | Learned the project structure and approach |
+| OCR | [PaddleOCR-json](https://github.com/hiroi-sora/PaddleOCR-json) | Team and theme-pack recognition |
+| GUI widgets | [PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets) | Fluent-style UI |
+| March7thAssistant | [March7thAssistant](https://github.com/moesnow/March7thAssistant) | Development ideas and patterns |
+| BAAS | [blue_archive_auto_script](https://github.com/pur1fying/blue_archive_auto_script) | Emulator-related code |
+
+[ChineseFont.ttf](../../app/fonts/ChineseFont.ttf) is from [Sarasa-Gothic](https://github.com/be5invis/Sarasa-Gothic) under the **SIL Open Font License**.
+
+### General thanks
+
+Everyone who directly or indirectly contributed to this project, shared tutorials, or open-sourced their code.
+
+---
+
+## Contributors
+
+Thanks to the developers of the original AALC project:
+
+<a href="https://github.com/KIYI671/AhabAssistantLimbusCompany/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=KIYI671/AhabAssistantLimbusCompany" />
+</a>
+
+Linux port and adaptation: see the commit history of this fork.
+
+## Future plans
+
+- [ ] Post-run statistics for pass levels, EXP cards, and Thread
+- [ ] Adaptive window position
+- [ ] Excel/chart reports for run statistics
+- [ ] Improve code documentation
+- [ ] GUI for theme-pack configuration
+- [ ] Linux binary release packages
+- [ ] Continue fixing bugs
+- [ ] …
+
+---
+
+## Build and development
+
+- [Build guide](build_guide_EN.md) (Linux source runs are the primary target)
+- Development guide (Chinese): [develop_guide.md](/assets/doc/zh/develop_guide.md)
+- [Upstream merge guide](/UPSTREAM_MERGE.md) (for maintainers/agents)
+- i18n: [translateGuide.md](translateGuide.md)
+
+## Contributing
+
+- This fork: <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux>
+- Upstream: <https://github.com/KIYI671/AhabAssistantLimbusCompany>
+- Read [UPSTREAM_MERGE.md](/UPSTREAM_MERGE.md) before merging upstream changes
+- Report Linux issues in this fork's [Issues](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/issues). PRs are welcome.
+
+## Final words
+
+If this project helps you, please give it a star. We hope this Linux port makes Limbus Company automation less repetitive and lets you enjoy the story, presentation, and mechanics more.

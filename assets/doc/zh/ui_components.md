@@ -20,7 +20,7 @@
 - `app/setting_interface.py`：游戏、模拟器、定时执行、个性化、更新、日志和关于设置。
 - `app/team_setting_card.py`：镜牢队伍、罪人选择、体系、商店策略、星光加成和统计信息。
 - `app/tools_interface.py`：自动战斗、自动换饼、截图等小工具入口。
-- UI 服务层：`cfg` 配置读写、`mediator` 跨页面信号、`LanguageManager` 运行时翻译、`app/common/theme.py` 主题配色表、`app/common/ui_config.py` 遗留主题 QSS，以及日志分发、Windows Toast、全局快捷键等桌面交互。
+- UI 服务层：`cfg` 配置读写、`mediator` 跨页面信号、`LanguageManager` 运行时翻译、`app/common/theme.py` 主题配色表、`app/common/ui_config.py` 遗留主题 QSS，以及日志分发、桌面通知（Linux notify-send / Windows Toast）、全局快捷键等桌面交互。
 
 ## 主题配色表（`app/common/theme.py`）
 

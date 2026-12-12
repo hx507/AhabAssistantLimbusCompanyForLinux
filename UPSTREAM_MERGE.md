@@ -1,0 +1,130 @@
+# Merging upstream changes into the Linux fork
+
+This document is for maintainers and AI agents working on
+`hx507/AhabAssistantLimbusCompanyForLinux`.
+
+- Fork: <https://github.com/hx507/AhabAssistantLimbusCompanyForLinux>
+- Upstream: <https://github.com/KIYI671/AhabAssistantLimbusCompany>
+- Target branch: `main`
+- This fork is Linux-first source-run; Windows backends are retained for upstream compatibility.
+
+## Architecture
+
+The fork keeps upstream task logic and separates platform-specific window,
+screenshot and input code.
+
+| Area | Upstream location | Fork location |
+|------|-------------------|---------------|
+| Window handle | `module/game_and_screen/screen.py` | `screen.py` facade → `handle_windows.py`, `handle_linux.py` |
+| Screen/display | `module/game_and_screen/screen.py` | `linux_x11.py` (X11 display/window/XTest), `kwin_capture.py` (gamescope screenshots) |
+| HDR | `module/game_and_screen/hdr.py` | `hdr.py` facade → `hdr_windows.py` (Linux returns no HDR info) |
+| Input | `module/automation/input_handlers/input.py` | `input.py` facade → `input_windows.py`, `input_linux.py` |
+| Screenshot | `module/automation/screenshot.py` | Same file; Windows functions + Linux `take_screenshot_x11` branch |
+| Game process detection | `game.py`, `utils/utils.py`, `tasks/base/retry.py` | `utils/process_utils.py` shared matcher |
+| Platform extras | `main.py`, toasts, schedule, system actions, updater | Linux guards/branches in the same files |
+
+Important invariants:
+
+- `screen.py`, `input.py` and `hdr.py` are **platform facades**. Do not move
+  Windows implementation code back into them without keeping the Linux imports
+  working.
+- Upstream changes to Windows window/input/HDR behavior should be applied to
+  `handle_windows.py`, `input_windows.py`, and `hdr_windows.py`.
+- Upstream changes to screenshot behavior may need to be applied to both the
+  Windows functions and the Linux branch in `screenshot.py`.
+- Keep Linux files (`linux_x11.py`, `handle_linux.py`, `kwin_capture.py`,
+  `input_linux.py`, `process_utils.py`) unless an upstream API change requires
+  adaptation.
+
+## Merge procedure
+
+```bash
+git remote add upstream https://github.com/KIYI671/AhabAssistantLimbusCompany.git  # once
+git fetch upstream
+git switch -c merge-upstream-YYYYMMDD
+git merge upstream/main
+```
+
+Resolve conflicts with these rules:
+
+1. **Platform guards stay.** `main.py` must keep the Windows-only DPI/pyuac
+   guards; Linux must not import `pyuac`/`win32*`.
+2. **Windows logic goes into `*_windows.py`.** If upstream edits the old
+   monolithic `screen.py`/`input.py`/`hdr.py`, port those changes into the
+   corresponding Windows file, not the facade.
+3. **Linux behavior wins for Linux-only decisions.** Keep the Linux process
+   matcher, XTest input, KWin screenshots, `notify-send`, systemd scheduling,
+   Linux power actions, and Linux CDK encryption.
+4. **Dependency markers stay.** Keep `sys_platform == 'win32'` markers for
+   `pywin32`, `pyuac`, `windows-toasts`, and `PyAutoGUI`; keep
+   `python-xlib`/`dbus-next` for Linux.
+5. **Do not commit generated state.** `config.yaml*`, `logs/`, `update_temp/`,
+   `image_resource_state.json`, `.venv/`, and theme-pack files are ignored.
+
+## Post-merge checks
+
+```bash
+uv lock
+uv sync --frozen
+uv export --no-hashes --no-annotate --no-dev --format requirements-txt > requirements.txt
+uv run python scripts/check_ruff.py
+uv run pytest -ra
+```
+
+Then run the app and check:
+
+1. The game is detected inside gamescope (nested display `:N`, not the desktop
+   display).
+2. A screenshot is not black and has the expected 16:9 client size.
+3. Mouse, keyboard and text input work without stealing desktop focus.
+4. `back_init_menu()` or the reward/mail flow completes.
+5. Resource sync uses system `7z` and does not accidentally delete local-only
+   images unless an exact mirror is intended.
+6. No `窗口句柄无效` spam and no platform import errors in `logs/debugLog.log`.
+
+## Linux-specific pitfalls
+
+- **Do not re-add `assets/binary/7za.exe`.** Linux uses system
+  `7z`/`7za`/`7zr`; the bundled Windows binary is not executable here.
+  `utils/archive_7z.py` skips it on Linux.
+- **`st_birthtime` does not exist on Linux.** Keep the
+  `module/config/config.py` fallback (`st_mtime`).
+- **Linux CDK encryption is not DPAPI.** Keep the base64 `linux:` wrapper in
+  `utils/utils.py`; do not replace it with `win32crypt` only.
+- **`app/windows_toast.py` must keep the Linux `notify-send` branch.**
+- **`utils/schedule_helper.py` must keep `ScheduleHelper_Linux`** (systemd user
+  timers + XDG autostart).
+- **`module/system_actions.py` must keep the Linux power/keep-awake branches.**
+- **`module/update/check_update.py`** skips program auto-update on Linux but
+  allows image resource sync to continue.
+- **`module/resource_sync/service.py`** uses GitHub-first `Auto` on Linux;
+  keep Gitee as fallback.
+- **Process matching must use `utils/process_utils.py`.** Do not match any
+  command-line argument containing `LimbusCompany.exe`; Steam/Proton launch
+  helpers would be killed as if they were the game.
+- **`app/__init__.py`** has platform-specific input-mode labels. Keep the Linux
+  options (`background`, `foreground`).
+- **`scripts/check_ruff.py`** has a legacy allowlist. Add new files only if
+  they are intentionally legacy; otherwise keep them lint-clean.
+- **`UPSTREAM_MERGE.md`** is tracked. `AGENTS.md`/`CLAUDE.md` are intentionally
+  ignored by `.gitignore`; do not rely on them for repository notes.
+
+## Resource images
+
+The app repository and the separate `AALCImageResources` repository can be at
+different revisions. Exact-mirror sync may delete local-only images (for
+example Schemacraft assets). Before applying a resource sync, check the plan.
+To restore the local git state:
+
+```bash
+git checkout -- assets/images
+```
+
+Do not commit unintended `assets/images` deletions unless the mirror result is
+intended.
+
+## Current baseline
+
+- Linux backend commit: `445007d feat(linux): add gamescope/X11 Linux backend`
+- Rules and paths above are based on that commit. Update this section when the
+  platform architecture changes.
