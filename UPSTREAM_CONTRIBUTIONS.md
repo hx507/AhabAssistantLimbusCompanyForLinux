@@ -61,11 +61,16 @@ reintroduce a longest-keyword matcher or hard-first merge for this pack.
 
 Treated as a regular rerun:
 
-- Reuses `spring` / `琢春` and its existing `-4` weight.
+- Reuses `spring` / `琢春`; the upstream branch keeps the existing `-4` weight.
 - The cover is `Spring Cultivation BokGak.png`.
 - `Spring Cultivation.png` is removed because the shared key now shows the
   rerun cover, matching the other BokGak packs.
 - No YAML, matcher, config, hard-list, or collision changes.
+
+The fork's local `theme_pack_list.yaml` and
+`assets/config/theme_pack_list.example.yaml` use `10` because the user wants
+both the original and rerun prioritized. That weight change is fork-only; do
+not add it to the upstream PR.
 
 Branch:
 

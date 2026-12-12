@@ -42,7 +42,10 @@ Important invariants:
   `cultivationbokgak` / `琢春复刻` key, hard-list entry, or hard-first matching
   order for this pack; that approach was tried and deferred. A future rerun that
   genuinely needs a different weight must be designed separately because
-  upstream matching is first-match-by-list-order.
+  upstream matching is first-match-by-list-order. The fork's local example sets
+  `spring` / `琢春` / `切琢` to `10` so both the original and rerun are
+  prioritized; the upstream contribution branch keeps upstream's `-4` default.
+  Do not include the fork's weight change in the upstream PR.
 - Upstream contributions keep upstream's first-match matcher. For a regular
   rerun, reuse the original normal key and only swap the cover; do not port
   fork-only matcher or ordering changes. See `UPSTREAM_CONTRIBUTIONS.md`.
