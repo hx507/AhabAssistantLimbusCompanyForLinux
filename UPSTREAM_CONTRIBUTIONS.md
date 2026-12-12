@@ -87,7 +87,10 @@ Branch:
   - add English and Chinese matching cases in
     `tests/test_theme_pack_catalog.py`
 - Checks: ruff passed; 14 catalog tests passed.
-- Pushed to the fork for review; no PR has been opened.
+- PR opened: <https://github.com/KIYI671/AhabAssistantLimbusCompany/pull/1082>
+- PR status as of 2026-12-12: open, 1 commit, 4 files. The CI run is
+  `action_required` because GitHub is waiting for a maintainer to approve the
+  first-time contributor workflow; no code change is needed for that.
 
 Review link:
 
