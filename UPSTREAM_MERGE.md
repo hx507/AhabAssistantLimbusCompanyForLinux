@@ -64,6 +64,13 @@ Important invariants:
   background) versus the current beige confirm button, scoring around 0.4. The
   fallback OCRs 「是否领取奖励？」/“Claim the rewards” and clicks the old template
   center; without it the bot reopens the claim dialog forever.
+- `Automation.click_element()` returns a success bool, not coordinates. If a
+  follow-up action needs the match position, call `find_element()` first, as the
+  upstream tutorial back-button fix does in `road_to_mir` and
+  `select_battle_team`. Do not index the return value of `click_element()`.
+- The image resource manifest can lag the app repository. A full exact-mirror
+  sync may revert newly updated templates such as `home/back2_assets.png` to
+  older versions; check the plan before applying a sync.
 - Theme-pack selection: `mirror/theme_pack/theme_pack_features.png` matches the
   small red “Q” icon at the card’s top-right, not the card body. Drag from the
   card body (left-center or center offsets) and keep the slow
