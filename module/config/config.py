@@ -759,6 +759,11 @@ class Theme_pack_list(metaclass=SingletonMeta):
     ) -> tuple[dict]:
         """获取当前生效的主题包名单，考虑难度、语言、队伍和是否启用自定义权重等因素"""
         setting_keys = self.build_setting_key(hard_mode, language)
+        if hard_mode:
+            # OCR 关键词匹配与上游一致：按 dict 插入顺序取首个命中，权重不参与
+            # 同一张卡的关键词选择。困难专属关键词（如复刻卡包）必须排在普通
+            # 关键词之前，否则 spring / 琢春 会先命中复刻卡并给它本体的权重。
+            setting_keys.reverse()
         theme_pack_list = {}
         for key in setting_keys:
             theme_pack_list.update(self.config.get(key, {}))

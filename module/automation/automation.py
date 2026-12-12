@@ -565,19 +565,17 @@ class Automation(metaclass=SingletonMeta):
             or target.replace(" ", "").lower() in text.replace(" ", "").lower()
         )
 
-    def find_str_in_text(self, target, ocr_dict, log_match=True):
+    def find_str_in_text(self, target, ocr_dict):
         """
         返回目标文本的坐标
         """
         for text in ocr_dict.keys():
             if target.lower() in text.lower():
-                if log_match:
-                    log.debug(f"识别到目标：{text},坐标为：{ocr_dict[text]}")
+                log.debug(f"识别到目标：{text},坐标为：{ocr_dict[text]}")
                 return ocr_dict[text]
             # 去除空格后再匹配，解决OCR识别结果带空格的问题（如 "HongLu" vs "Hong Lu"）
             if target.replace(" ", "").lower() in text.replace(" ", "").lower():
-                if log_match:
-                    log.debug(f"识别到目标（去空格匹配）：{text},坐标为：{ocr_dict[text]}")
+                log.debug(f"识别到目标（去空格匹配）：{text},坐标为：{ocr_dict[text]}")
                 return ocr_dict[text]
         return False
 
@@ -621,38 +619,21 @@ class Automation(metaclass=SingletonMeta):
                     return result
             return False
         elif isinstance(target, dict):
-            # 字典目标表示「关键词 -> 权重」。权重就是优先级：同一张卡同时
-            # 命中多个关键词时（如 spring=-4 与 cultivationbokgak=10），取权重
-            # 最高的关键词，复刻卡包因此能压过本体；权重相同时再取更长（更
-            # 具体）的关键词，最后按字典插入顺序取先配置的关键词。
+            # 与上游一致：按 yaml 书写顺序逐个关键词匹配，先命中者优先。
+            # 权重只用于卡包之间的比较，不参与同一张卡的关键词选择。
             ocr_items = list(ocr_dict.items())
             # 卡包名换行时 OCR 会拆成两行（如 "Spring Cultivation" / "BokGak"），
-            # 额外用拼接后的文本匹配一次，避免跨行关键词失配。
+            # 单行匹配失败后再用拼接文本兜底，避免跨行关键词失配。
             combined_text = "".join(text for text, _ in ocr_items)
             combined_position = ocr_items[0][1] if ocr_items else [0.0, 0.0]
-            best_result = None
-            best_score = None
-            for index, (key, value) in enumerate(target.items()):
+            for key, value in target.items():
                 key_text = str(key)
-                position = None
-                for text, text_position in ocr_items:
-                    if self._text_contains(key_text, text):
-                        position = text_position
-                        break
-                if position is None and self._text_contains(key_text, combined_text):
-                    position = combined_position
-                if position is not None:
-                    weight = value if isinstance(value, (int, float)) else 0
-                    score = (weight, len(key_text.replace(" ", "")), -index)
-                    if best_score is None or score > best_score:
-                        best_result = TextMatchResult(value=value, text=key_text, position=position)
-                        best_score = score
-            if best_result is not None:
-                log.debug(
-                    f"识别到目标：{best_result.text},权重：{best_result.value},"
-                    f"坐标为：{best_result.position}"
-                )
-            return best_result
+                if position := self.find_str_in_text(key_text, ocr_dict):
+                    return TextMatchResult(value=value, text=key_text, position=position)
+                if self._text_contains(key_text, combined_text):
+                    log.debug(f"识别到目标（跨行拼接）：{key_text},坐标为：{combined_position}")
+                    return TextMatchResult(value=value, text=key_text, position=combined_position)
+            return None
         return False
 
     def find_language_text(
