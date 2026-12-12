@@ -7,8 +7,8 @@ app/theme_pack_setting_interface.py 只负责把权重 key 映射到展示名和
 
 主题包选择走 Automation.find_str_in_text 的子串匹配（忽略空格），
 因此 key 是卡包名的片段而不是全名。同一段文本同时命中多个 key 时，
-更长的 key 优先（更具体），长度相同时按 dict 插入顺序取先配置的 key。
-这里按同样的规则校验
+权重最高者优先（权重即优先级），权重相同时更长的 key 优先（更具体），
+长度也相同时按 dict 插入顺序取先配置的 key。这里按同样的规则校验
 """
 
 from __future__ import annotations
@@ -58,16 +58,27 @@ def _keywords(*sections: str) -> List[str]:
     return [key for section in sections for key in catalog[section]]
 
 
-def _match(text: str, keywords: List[str]) -> Optional[str]:
-    """复刻主题包匹配：忽略空格的子串匹配，取最长 key；等长时取先配置的 key"""
+def _weights(*sections: str) -> Dict[str, int]:
+    """按 get_effective_theme_pack_list 合并名单的顺序取出「关键词 -> 权重」"""
+    catalog = _catalog()
+    merged: Dict[str, int] = {}
+    for section in sections:
+        merged.update(catalog[section])
+    return merged
+
+
+def _match(text: str, weights: Dict[str, int]) -> Optional[str]:
+    """主题包匹配：忽略空格的子串匹配；权重最高者优先，同权重取更长 key"""
     haystack = text.replace(" ", "").lower()
     best: Optional[str] = None
-    best_length = -1
-    for keyword in keywords:
+    best_score: Optional[tuple[int, int, int]] = None
+    for index, (keyword, weight) in enumerate(weights.items()):
         normalized = keyword.replace(" ", "").lower()
-        if normalized in haystack and len(normalized) > best_length:
-            best = keyword
-            best_length = len(normalized)
+        if normalized in haystack:
+            score = (weight, len(normalized), -index)
+            if best_score is None or score > best_score:
+                best = keyword
+                best_score = score
     return best
 
 
@@ -109,16 +120,16 @@ def test_renamed_translations_keep_old_and_new_keywords() -> None:
         assert new_name in base_cn, f"缺少新译名关键词 {new_name}"
         assert base_cn[new_name] == base_cn[old_name], f"{new_name} 与 {old_name} 权重不一致"
 
-    keywords = _keywords("theme_pack_list_cn")
-    assert _match("无作为者", keywords) == "无作为"
-    assert _match("未曾面对", keywords) == "未曾面对"
-    assert _match("无慈悲者", keywords) == "无慈悲"
-    assert _match("无法去爱", keywords) == "无法去爱"
+    weights = _weights("theme_pack_list_cn")
+    assert _match("无作为者", weights) == "无作为"
+    assert _match("未曾面对", weights) == "未曾面对"
+    assert _match("无慈悲者", weights) == "无慈悲"
+    assert _match("无法去爱", weights) == "无法去爱"
 
 
 def test_rerun_theme_packs_share_the_original_keyword() -> None:
     # 复刻卡包和本体共用一套关键词和一份权重，短关键词的 OCR 容错率也更高
-    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
+    cn_weights = _weights("theme_pack_list_cn", "theme_pack_list_hard_cn")
     for original, rerun, expected in (
         ("LCB定期体检", "LCB定期体检 复刻", "体检"),
         ("深夜清扫", "深夜清扫 复刻", "清扫"),
@@ -127,17 +138,18 @@ def test_rerun_theme_packs_share_the_original_keyword() -> None:
         ("WARP快车谋杀案", "WARP快车谋杀案 复刻", "谋杀"),
         ("20区的奇迹", "20区的奇迹 复刻", "区的奇"),
     ):
-        assert _match(original, cn_keywords) == expected, original
-        assert _match(rerun, cn_keywords) == expected, rerun
+        assert _match(original, cn_weights) == expected, original
+        assert _match(rerun, cn_weights) == expected, rerun
 
-    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
-    assert _match("Miracle in District 20", en_keywords) == "miracle"
-    assert _match("Miracle in District 20 BokGak", en_keywords) == "miracle"
+    en_weights = _weights("theme_pack_list", "theme_pack_list_hard")
+    assert _match("Miracle in District 20", en_weights) == "miracle"
+    assert _match("Miracle in District 20 BokGak", en_weights) == "miracle"
 
 
 def test_spring_cultivation_bokgak_is_prioritized_in_hard_mode() -> None:
-    # 切磋琢春复刻是困难限定卡包，关键词必须比本体「切磋琢春」更具体，
-    # 否则普通名单里的 spring/琢春 会先命中复刻卡包并给它本体的低权重。
+    # 切磋琢春复刻是困难限定卡包，权重必须高于本体，否则复刻卡会拿到
+    # 普通名单里 spring/琢春 的本体低权重。关键词同时命中时按权重取最高，
+    # 不依赖关键词长度。
     catalog = _catalog()
     assert "cultivationbokgak" not in catalog["theme_pack_list"]
     assert "琢春复刻" not in catalog["theme_pack_list_cn"]
@@ -146,35 +158,54 @@ def test_spring_cultivation_bokgak_is_prioritized_in_hard_mode() -> None:
     # 中文缺 1130 条目时游戏可能回退显示英文名，中文名单保留同权重英文备用
     assert catalog["theme_pack_list_hard_cn"]["cultivationbokgak"] == 10
 
-    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
-    assert _match("Spring Cultivation", en_keywords) == "spring"
-    assert _match("Spring Cultivation BokGak", en_keywords) == "cultivationbokgak"
+    en_weights = _weights("theme_pack_list", "theme_pack_list_hard")
+    assert _match("Spring Cultivation", en_weights) == "spring"
+    assert _match("Spring Cultivation BokGak", en_weights) == "cultivationbokgak"
 
-    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
-    assert _match("切磋琢春", cn_keywords) == "琢春"
-    assert _match("切磋琢春 复刻", cn_keywords) == "琢春复刻"
+    cn_weights = _weights("theme_pack_list_cn", "theme_pack_list_hard_cn")
+    assert _match("切磋琢春", cn_weights) == "琢春"
+    assert _match("切磋琢春 复刻", cn_weights) == "琢春复刻"
+
+
+def test_ocr_dict_match_prefers_weight_over_keyword_length() -> None:
+    # 生产逻辑必须按 yaml 权重选关键词：spring=-4 与 cultivationbokgak=10
+    # 同时命中时选后者；只有权重相同时才用关键词长度决定（更长=更具体）
+    from module.automation.automation import Automation
+
+    matcher = object.__new__(Automation)
+    result = matcher._find_target_in_ocr_dict(
+        {"spring": -4, "cultivationbokgak": 10},
+        {"Spring Cultivation": [1, 2], "BokGak": [3, 4]},
+    )
+    assert result is not None and result.text == "cultivationbokgak" and result.value == 10
+
+    result = matcher._find_target_in_ocr_dict(
+        {"nag": 0, "nagel": 0},
+        {"Nagel and Hammer": [1, 1]},
+    )
+    assert result is not None and result.text == "nagel"
 
 
 def test_wrath_keywords_separate_normal_and_hard_variants() -> None:
     # 压抑的暴怒是普通主题包，解放的暴怒是困难独有，两者不能互相抢匹配
-    cn_keywords = _keywords("theme_pack_list_cn", "theme_pack_list_hard_cn")
-    assert _match("压抑的暴怒", cn_keywords) == "压抑的"
-    assert _match("解放的暴怒", cn_keywords) == "解放的"
+    cn_weights = _weights("theme_pack_list_cn", "theme_pack_list_hard_cn")
+    assert _match("压抑的暴怒", cn_weights) == "压抑的"
+    assert _match("解放的暴怒", cn_weights) == "解放的"
 
 
 def test_emotion_keywords_match_their_own_theme_pack() -> None:
     # 情感系卡包关键词密集，改动展示名时容易互相抢匹配
-    cn_keywords = _keywords("theme_pack_list_cn")
-    assert _match("因情感困惑者", cn_keywords) == "情感困惑"
-    assert _match("空转的怠惰", cn_keywords) == "空转"
-    assert _match("于情感沉溺者", cn_keywords) == "沉溺者"
+    cn_weights = _weights("theme_pack_list_cn")
+    assert _match("因情感困惑者", cn_weights) == "情感困惑"
+    assert _match("空转的怠惰", cn_weights) == "空转"
+    assert _match("于情感沉溺者", cn_weights) == "沉溺者"
 
 
 def test_english_keywords_do_not_shadow_other_theme_packs() -> None:
     # 关键词是卡包名的片段，短片段容易被别的卡包名包含。
     # 下列卡包名取自游戏 EN_MirrorDungeonTheme-1.json，普通与困难同名系列成对列出，
     # 普通名单先于困难名单合并，普通侧的片段一旦过短就会抢走困难侧的卡包。
-    en_keywords = _keywords("theme_pack_list", "theme_pack_list_hard")
+    en_weights = _weights("theme_pack_list", "theme_pack_list_hard")
     for name, expected in (
         ("Nagel and Hammer", "nagel"),
         ("Thunder and Lightning", "thunder"),
@@ -191,7 +222,7 @@ def test_english_keywords_do_not_shadow_other_theme_packs() -> None:
         ("Mnestic Experience", "mnestic"),
         ("Crushing External Force", "external"),
     ):
-        assert _match(name, en_keywords) == expected, name
+        assert _match(name, en_weights) == expected, name
 
 
 def test_english_ocr_fallbacks_are_configured_on_both_sides() -> None:
@@ -300,9 +331,9 @@ def test_unknown_keyword_never_shadows_a_real_theme_pack() -> None:
         (("theme_pack_list_cn", "theme_pack_list_hard_cn"), "未知", ("因情感困惑者", "经验记忆", "善意的巡礼")),
         (("theme_pack_list", "theme_pack_list_hard"), "unknown", ("Mnestic Experience", "Repressed Wrath")),
     ):
-        keywords = _keywords(*sections)
+        weights = _weights(*sections)
         for sample in samples:
-            assert _match(sample, keywords) != fallback, sample
+            assert _match(sample, weights) != fallback, sample
 
 
 def test_configured_covers_exist() -> None:

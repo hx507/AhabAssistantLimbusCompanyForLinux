@@ -621,10 +621,10 @@ class Automation(metaclass=SingletonMeta):
                     return result
             return False
         elif isinstance(target, dict):
-            # 字典目标表示「关键词 -> 权重/结果」。同一段 OCR 文本可能同时命中
-            # 短关键词和更具体的长子串（例如 spring 与 cultivationbokgak），
-            # 此时取最长的关键词，避免复刻卡包被本体卡包的短关键词抢走。
-            # 长度相同时保持字典插入顺序，先配置的关键词优先。
+            # 字典目标表示「关键词 -> 权重」。权重就是优先级：同一张卡同时
+            # 命中多个关键词时（如 spring=-4 与 cultivationbokgak=10），取权重
+            # 最高的关键词，复刻卡包因此能压过本体；权重相同时再取更长（更
+            # 具体）的关键词，最后按字典插入顺序取先配置的关键词。
             ocr_items = list(ocr_dict.items())
             # 卡包名换行时 OCR 会拆成两行（如 "Spring Cultivation" / "BokGak"），
             # 额外用拼接后的文本匹配一次，避免跨行关键词失配。
@@ -642,12 +642,16 @@ class Automation(metaclass=SingletonMeta):
                 if position is None and self._text_contains(key_text, combined_text):
                     position = combined_position
                 if position is not None:
-                    score = (len(key_text.replace(" ", "")), -index)
+                    weight = value if isinstance(value, (int, float)) else 0
+                    score = (weight, len(key_text.replace(" ", "")), -index)
                     if best_score is None or score > best_score:
                         best_result = TextMatchResult(value=value, text=key_text, position=position)
                         best_score = score
             if best_result is not None:
-                log.debug(f"识别到目标：{best_result.text},坐标为：{best_result.position}")
+                log.debug(
+                    f"识别到目标：{best_result.text},权重：{best_result.value},"
+                    f"坐标为：{best_result.position}"
+                )
             return best_result
         return False
 

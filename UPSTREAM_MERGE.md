@@ -35,11 +35,12 @@ Important invariants:
 - Keep Linux files (`linux_x11.py`, `handle_linux.py`, `kwin_capture.py`,
   `input_linux.py`, `process_utils.py`) unless an upstream API change requires
   adaptation.
-- Theme-pack OCR matching intentionally prefers the **longest** keyword, and
-  falls back to concatenated OCR lines for wrapped card names. This is what lets
-  `cultivationbokgak` / `琢春复刻` win over the original `spring` / `琢春`
-  keywords; do not revert `Automation._find_target_in_ocr_dict` to first-match
-  without rechecking that rerun pack.
+- Theme-pack OCR matching is weight-driven: when one card matches several
+  keywords, `Automation._find_target_in_ocr_dict` picks the **highest weight**
+  from `theme_pack_list.yaml`; keyword length only breaks ties. This is what
+  lets `cultivationbokgak` / `琢春复刻` (10) beat the original `spring` /
+  `琢春` (-4) keywords without making keyword length override the configured
+  priority. Do not revert to first-match without rechecking that rerun pack.
 - Team formation must keep the delayed reset-dialog check and the
   `teams/selected.png` verification. The 「要重置编队顺序吗？」 dialog can appear
   several seconds after the reset click while the formation screen is still
