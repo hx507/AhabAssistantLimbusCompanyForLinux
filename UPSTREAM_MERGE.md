@@ -45,6 +45,10 @@ Important invariants:
   several seconds after the reset click while the formation screen is still
   loading; a single 0.5s template check misses it and the dialog then swallows
   sinner clicks, leaving only part of the configured team selected.
+- Enkephalin conversion must keep the cancel-button-relative confirm fallback in
+  `_click_enkephalin_confirm`. The old `enkephalin_confirm_assets.png` template
+  now scores around 0.3; without the fallback the code clicks cancel and reports
+  success without converting stamina.
 
 ## Merge procedure
 

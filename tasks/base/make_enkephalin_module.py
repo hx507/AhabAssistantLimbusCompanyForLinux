@@ -8,6 +8,42 @@ from module.logger import log
 from .retry import retry
 
 
+def _click_enkephalin_confirm() -> bool:
+    """点击换饼确认按钮。
+
+    旧版 enkephalin_confirm 模板在当前 UI 只剩约 0.3 相似度，模板匹配失败后
+    原逻辑仍会去点取消并返回成功，表现为“选完最大数量却直接退出”。
+    这里在模板失败时用仍能稳定识别的取消按钮反推确认按钮位置。
+    """
+    if auto.click_element("enkephalin/enkephalin_confirm_assets.png"):
+        return True
+    if auto.screenshot is None and auto.take_screenshot() is None:
+        return False
+    from utils.image_utils import ImageUtils
+
+    cancel_template = ImageUtils.load_image("enkephalin/enkephalin_cancel_assets.png", resize=False)
+    confirm_template = ImageUtils.load_image("enkephalin/enkephalin_confirm_assets.png", resize=False)
+    if cancel_template is None or confirm_template is None or auto.screenshot is None:
+        return False
+    cancel_bbox = ImageUtils.get_bbox(cancel_template)
+    confirm_bbox = ImageUtils.get_bbox(confirm_template)
+    cancel_position = auto.find_element("enkephalin/enkephalin_cancel_assets.png")
+    if not cancel_position:
+        return False
+    scale_x = auto.screenshot.size[0] / cancel_template.shape[1]
+    scale_y = auto.screenshot.size[1] / cancel_template.shape[0]
+    offset_x = (
+        (confirm_bbox[0] + confirm_bbox[2]) / 2 - (cancel_bbox[0] + cancel_bbox[2]) / 2
+    ) * scale_x
+    offset_y = (
+        (confirm_bbox[1] + confirm_bbox[3]) / 2 - (cancel_bbox[1] + cancel_bbox[3]) / 2
+    ) * scale_y
+    position = (cancel_position[0] + offset_x, cancel_position[1] + offset_y)
+    log.debug(f"换饼确认按钮模板未命中，按取消按钮相对位置点击: {position}")
+    auto.mouse_click(position[0], position[1])
+    return True
+
+
 def get_the_timing(return_time=False):
     if module_position := auto.find_element("enkephalin/lunacy_assets.png", take_screenshot=True):
         my_scale = cfg.set_win_size / 1440
@@ -157,7 +193,9 @@ def make_enkephalin_module(cancel=True, skip=True, *, task_name: str = "体力�
             sleep(0.2)
             if auto.take_screenshot() is None:
                 continue
-            auto.click_element("enkephalin/enkephalin_confirm_assets.png")
+            if not _click_enkephalin_confirm():
+                log.warning("未找到换饼确认按钮，重试")
+                continue
             sleep(0.4)
             if retry() is False:
                 log.error(f"{task_name}时因网络原因执行失败")
@@ -208,7 +246,9 @@ def lunacy_to_enkephalin(times=0):
                         break
                     sleep(2)
                 Grandet = True
-            auto.click_element("enkephalin/enkephalin_confirm_assets.png")
+            if not _click_enkephalin_confirm():
+                log.error("狂气换体时未找到确认按钮")
+                break
             sleep(1)
             if retry() is False:
                 log.error("狂气换体时重试失败")
