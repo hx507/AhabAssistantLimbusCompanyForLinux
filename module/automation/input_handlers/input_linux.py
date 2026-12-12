@@ -174,6 +174,30 @@ class LinuxInput(AbstractInput):
         self._release(x + dx, y + dy)
         self.wait_pause()
 
+    def mouse_drag_stable(self, x, y, dy, duration=1.2, hold=0.3, move_back=False) -> None:
+        """慢速拖拽并短暂按住终点。
+
+        gamescope 偶尔会合并/丢弃过快的 XTest 指针移动事件；这里先悬停，
+        按下后每 20ms 发一次移动，到终点保持一小段时间再松开。
+        """
+        log.debug(f"稳定拖拽: start=({x},{y}), dy={dy}", stacklevel=2)
+        if self._mode() != "nested":
+            self.mouse_drag(x, y, drag_time=duration, dy=dy, move_back=move_back)
+            return
+        self.handle.set_input_focus()
+        self.handle.xtest_motion(*self._nested_point(x, y))
+        sleep(0.2)
+        self.handle.xtest_button(_BUTTON_LEFT, True)
+        sleep(0.1)
+        steps = max(12, int(max(0.2, duration) / 0.02))
+        for index in range(1, steps + 1):
+            ratio = index / steps
+            self.handle.xtest_motion(*self._nested_point(x, y + int(dy * ratio)))
+            sleep(0.02)
+        sleep(max(0, hold))
+        self.handle.xtest_button(_BUTTON_LEFT, False)
+        self.wait_pause()
+
     def mouse_drag_down(self, x, y, reverse=1, move_back=True) -> None:
         scale = cfg.set_win_size / 1080
         self._press(x, y)

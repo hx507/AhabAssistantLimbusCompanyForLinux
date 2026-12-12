@@ -94,14 +94,25 @@ def back_init_menu(*, allow_restart: bool = True):
             recovery_started_at = monotonic()
             continue
 
-        # 主题包选择页：左上角返回按钮的模板已失效，按相对位置点击，
-        # 避免一直识别不到后退键而走到 90 秒重启游戏的路径。
+        # 主题包选择页没有可用的返回键，只能选一个卡包继续；
+        # 否则会一直识别不到后退键，最后走到 90 秒重启游戏的路径。
         if auto.find_element("mirror/theme_pack/feature_theme_pack_assets.png"):
-            if auto.screenshot is not None:
-                width, height = auto.screenshot.size
-                auto.mouse_click(int(width * 0.065), int(height * 0.065))
-                sleep(1)
-                continue
+            try:
+                from tasks.mirror.select_theme_pack import _drag_select_pack
+
+                packs = auto.find_element(
+                    "mirror/theme_pack/theme_pack_features.png",
+                    find_type="image_with_multiple_targets",
+                )
+                if packs:
+                    packs.sort(key=lambda pos: (pos[0], pos[1]))
+                    if _drag_select_pack(packs[0]):
+                        continue
+            except Exception as exc:
+                log.debug(f"主题包页面自动选包失败: {exc}")
+            auto.mouse_click_blank()
+            sleep(1)
+            continue
 
         # 左上角有后退键
         if auto.click_element("home/back_assets.png") or auto.click_element("home/back2_assets.png"):

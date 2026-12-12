@@ -79,6 +79,10 @@ class AbstractInput:
         """
         raise InterruptedError(f"未实现的输入方法 {self.__class__.__name__}.mouse_drag")
 
+    def mouse_drag_stable(self, x, y, dy, duration=1.2, hold=0.3, move_back=False) -> None:
+        """慢速稳定拖拽，供 gamescope/Unity 等容易丢拖拽事件的场景使用。"""
+        self.mouse_drag(x, y, drag_time=duration, dy=dy, move_back=move_back)
+
     def mouse_swipe_for_scroll(self, x, y, duration=0.3, dx=0, dy=0, move_back=True) -> None:
         """各输入适配器必须实现的列表滚动手势。
 

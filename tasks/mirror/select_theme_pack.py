@@ -8,17 +8,8 @@ from tasks.base.back_init_menu import back_init_menu
 from utils.path_manager import path_manager
 
 
-def _drag_select_pack(pack, *, timeout: float = 6.0, interval: float = 0.5) -> bool:
-    # pack 是卡包右上角「Q」图标的位置，真正可拖动的是卡牌本体。
-    # 从图标往下拖 300px 仍停留在卡牌内部，不会触发选包；从卡牌中心开始拖，
-    # 终点才能越过卡牌底部进入选择区域。
-    scale = cfg.set_win_size / 1080
-    start_x = pack[0] - 75 * scale
-    start_y = pack[1] + 165 * scale
-    log.debug(
-        f"拖动卡包: start=({start_x:.0f},{start_y:.0f}), dy={350 * scale:.0f}"
-    )
-    auto.mouse_drag(start_x, start_y, drag_time=1.0, dy=350 * scale)
+def _wait_for_pack_selection(*, timeout: float = 4.0, interval: float = 0.5) -> bool:
+    """等待卡包选择页消失；连续两帧都看不到卡包即视为拖拽成功。"""
     deadline = monotonic() + timeout
     confirmed_frames = 0
     while monotonic() < deadline:
@@ -31,19 +22,51 @@ def _drag_select_pack(pack, *, timeout: float = 6.0, interval: float = 0.5) -> b
             packs = auto.find_element(
                 "mirror/theme_pack/theme_pack_features.png", find_type="image_with_multiple_targets"
             )
-            selected = (
-                not packs
-                and not auto.find_element("mirror/theme_pack/feature_theme_pack_assets.png")
-                and (
-                    auto.find_element("mirror/road_in_mir/legend_assets.png")
-                    or auto.find_element("mirror/road_in_mir/event_effect_button.png", threshold=0.75)
-                    or auto.find_element("mirror/road_in_mir/select_encounter_reward_card_assets.png")
-                )
+            screen_gone = not packs and not auto.find_element(
+                "mirror/theme_pack/feature_theme_pack_assets.png"
             )
-            confirmed_frames = confirmed_frames + 1 if selected else 0
-            if confirmed_frames >= 3:
+            confirmed_frames = confirmed_frames + 1 if screen_gone else 0
+            if confirmed_frames >= 2:
                 return True
         sleep(min(interval, max(0, deadline - monotonic())))
+    return False
+
+
+def _drag_select_pack(pack, *, timeout: float = 4.0, interval: float = 0.5) -> bool:
+    # pack 是卡包右上角「Q」图标的位置，真正可拖动的是卡牌本体。
+    # gamescope 下快速拖拽偶尔会丢事件，所以换几个卡牌内的起点，慢速拖拽并重试。
+    scale = cfg.set_win_size / 1080
+    attempts = (
+        (170, 165, 350),
+        (75, 165, 350),
+        (170, 80, 350),
+        (170, 165, 500),
+    )
+    for attempt, (offset_x, offset_y, drag_distance) in enumerate(attempts, start=1):
+        packs = auto.find_element(
+            "mirror/theme_pack/theme_pack_features.png", find_type="image_with_multiple_targets"
+        )
+        if not packs:
+            return _wait_for_pack_selection(timeout=timeout, interval=interval)
+        packs.sort(key=lambda pos: (pos[0], pos[1]))
+        target = min(packs, key=lambda pos: abs(pos[0] - pack[0]))
+        start_x = target[0] - offset_x * scale
+        start_y = target[1] + offset_y * scale
+        log.debug(
+            f"拖动卡包({attempt}/{len(attempts)}): start=({start_x:.0f},{start_y:.0f}), "
+            f"dy={drag_distance * scale:.0f}"
+        )
+        sleep(0.4)
+        auto.mouse_drag_stable(
+            start_x,
+            start_y,
+            dy=drag_distance * scale,
+            duration=1.2,
+            hold=0.35,
+        )
+        if _wait_for_pack_selection(timeout=timeout, interval=interval):
+            return True
+        log.info(f"卡包拖拽未确认，重试 ({attempt}/{len(attempts)})")
     log.info("未能确认卡包选择成功，重试")
     return False
 
@@ -188,8 +211,8 @@ def select_theme_pack(hard_mode=False, floor=None, team_num=None, use_custom_the
                 log.info(msg)
                 return
             except Exception as e:
-                log.error(f"选择主题包出错:{e},尝试回到初始界面")
-                back_init_menu()
+                log.error(f"选择主题包出错:{e},尝试离开主题包选择页")
+                back_init_menu(allow_restart=False)
                 break
 
         loop_count -= 1
@@ -198,8 +221,8 @@ def select_theme_pack(hard_mode=False, floor=None, team_num=None, use_custom_the
         if loop_count < 10:
             auto.model = "aggressive"
         if loop_count < 0:
-            log.error("无法选取主题包,尝试回到初始界面")
-            back_init_menu()
+            log.error("无法选取主题包,尝试离开主题包选择页")
+            back_init_menu(allow_restart=False)
             break
-    log.error("无法选取主题包,尝试回到初始界面")
-    back_init_menu()
+    log.error("无法选取主题包,尝试离开主题包选择页")
+    back_init_menu(allow_restart=False)

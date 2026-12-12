@@ -51,11 +51,12 @@ Important invariants:
   success without converting stamina.
 - Theme-pack selection: `mirror/theme_pack/theme_pack_features.png` matches the
   small red “Q” icon at the card’s top-right, not the card body. Drag from the
-  card center (`pack - 75*scale` in x, `pack + 165*scale` in y); dragging from
-  the Q icon only moves inside the card and never selects. Also keep the
-  relative-position back click for the theme-pack screen in `back_init_menu`,
-  because the top-left back template no longer matches and without it the
-  recovery path kills/restarts the game after 90 seconds.
+  card body (left-center or center offsets) and keep the slow
+  `mouse_drag_stable` motion plus multiple retries; gamescope can drop fast XTest
+  drag events. Dragging from the Q icon or with the old fast drag never
+  reliably selects. The pack screen has **no back button**, so
+  `back_init_menu` must select a pack (or the screen will reach the 90-second
+  game restart path).
 
 ## Merge procedure
 
