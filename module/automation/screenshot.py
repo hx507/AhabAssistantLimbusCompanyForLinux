@@ -182,7 +182,7 @@ class ScreenShot:
         if move:
             try:
                 pyautogui.moveTo(1, 1)
-            except:
+            except Exception:
                 pass"""
 
         # 设置进程的DPI感知，以确保截图在不同DPI设置下正确显示
@@ -274,7 +274,7 @@ class ScreenShot:
             try:
                 _, pid = win32process.GetWindowThreadProcessId(screen.handle.hwnd)
                 os.system(f"taskkill /F /PID {pid}")
-            except:
+            except Exception:
                 pass
             from tasks.base.script_task_scheme import init_game
 
