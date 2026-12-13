@@ -5,15 +5,15 @@ This fork supports both source runs and Linux binary releases. `scripts/build_li
 ## Requirements
 
 1. **Python**: 3.12+ (3.13 recommended)
-2. **System dependencies**: `gamescope`, system `7z` (image resource sync), `zstd` (release extraction), KDE Plasma (gamescope screenshots)
+2. **System dependencies**: `gamescope`, system `7z` (image resource sync), KDE Plasma (gamescope screenshots)
 3. **Game**: Steam + Proton
 
 ```bash
 # openSUSE
-sudo zypper install gamescope 7zip zstd
+sudo zypper install gamescope 7zip
 
 # Debian/Ubuntu (package names may differ)
-sudo apt install gamescope 7zip zstd
+sudo apt install gamescope 7zip
 ```
 
 ## Install dependencies
@@ -45,7 +45,8 @@ uv run python scripts/build_linux.py --version V1.6.3-linux.1
 The script runs PyInstaller, copies `assets`/translations/README, and writes:
 
 ```text
-dist/AALC_<version>_linux_x86_64.tar.zst
+dist/AALC_<version>_linux_x86_64.tar.gz
+dist/AALC_<version>_linux_x86_64.tar.zst  # also produced when zstd is available
 ```
 
 Run the packaged build:
@@ -55,7 +56,7 @@ cd dist/AALC
 ./AALC
 ```
 
-The package does not bundle `gamescope`, `7z`, Steam/Proton or GPU drivers; those remain system dependencies. CI uses Ubuntu 22.04 (glibc 2.35) as the compatibility baseline.
+The package does not bundle `gamescope`, `7z`, Steam/Proton or GPU drivers; those remain system dependencies. CI uses Ubuntu 22.04 (glibc 2.35) as the compatibility baseline and smoke-tests the extracted release under Xvfb.
 
 ## Launch the game
 
@@ -92,6 +93,6 @@ uv run python main_dev.py
 
 See the [development guide](/assets/doc/zh/develop_guide.md) for details (Chinese). Read [UPSTREAM_MERGE.md](/UPSTREAM_MERGE.md) before merging upstream changes.
 
-## 7z and zstd dependencies
+## 7z dependency
 
-The repository no longer bundles `7za.exe`. Linux uses system `7z`/`7za`/`7zr`. Image resource sync extracts `.7z` archives, so make sure `7z` is on PATH. Releases use `.tar.zst`, which requires `zstd` (`tar --zstd`) for extraction and packaging.
+The repository no longer bundles `7za.exe`. Linux uses system `7z`/`7za`/`7zr`. Image resource sync extracts `.7z` archives, so make sure `7z` is on PATH. Releases use `.tar.gz` by default; build hosts with `zstd` also get a smaller `.tar.zst`.

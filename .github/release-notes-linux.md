@@ -2,13 +2,14 @@ Linux 二进制包，已打包 Python、Qt 与 OCR 依赖。解压后运行 `AAL
 
 ### 下载
 
-- `AALC_{{VERSION}}_linux_x86_64.tar.zst`
+- `AALC_{{VERSION}}_linux_x86_64.tar.gz`（推荐）
+- `AALC_{{VERSION}}_linux_x86_64.tar.zst`（体积更小，需要 `zstd`）
 - `SHA256SUMS.txt`（可选校验）
 
 ### 运行
 
 ```bash
-tar --zstd -xf AALC_{{VERSION}}_linux_x86_64.tar.zst
+tar -xzf AALC_{{VERSION}}_linux_x86_64.tar.gz
 cd AALC
 ./AALC
 ```

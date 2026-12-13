@@ -185,15 +185,22 @@ Then run the app and check:
   Linux spec unless the shared one becomes unmaintainable.
 - **`scripts/build_linux.py` is the Linux packager.** It copies `assets`,
   translations, README/LICENSE and the version marker, then writes
-  `dist/AALC_<version>_linux_x86_64.tar.zst`.
+  `dist/AALC_<version>_linux_x86_64.tar.gz` and, when `zstd` is available,
+  `.tar.zst`. Keep `.tar.gz` as the primary asset: Ark and older archive
+  managers do not all open `.tar.zst`.
 - **Release builds run headless.** `pynput` selects its X11 backend at runtime
   and its PyInstaller hook imports the backend while collecting submodules; a
   build without `DISPLAY` silently drops `pynput.keyboard._xorg` unless
   `main.spec` force-includes the X11 modules. `scripts/smoke_test_linux.sh`
   starts the extracted archive under Xvfb in CI, so keep that step.
+- **Do not import `playsound3` at module load on Linux.** It probes
+  `gst-play-1.0` while importing, and PyInstaller's bundled
+  `LD_LIBRARY_PATH` can make the child exit 127. Play the optional sound
+  through `gst-play-1.0` with a sanitized environment, or skip it.
 - **Test the archive, not only `dist/AALC`.** The smoke test extracts the
-  `.tar.zst` and checks that the GUI is still alive after startup; it catches
-  missing dynamic imports that a source run would not.
+  archive and checks that the GUI is still alive after startup; it catches
+  missing dynamic imports and startup-only failures that a source run would
+  not.
 - **Linux releases use `V*-linux*` tags** and
   `.github/workflows/release-linux.yaml`. The workflow runs ruff/pytest, builds
   on Ubuntu 22.04 (glibc 2.35), and creates a **draft** release with a SHA-256
