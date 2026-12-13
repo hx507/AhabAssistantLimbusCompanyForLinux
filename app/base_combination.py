@@ -863,6 +863,7 @@ class SwitchSettingCard(SettingCard):
         """switch button checked state changed slot"""
         self.setValue(isChecked)
         cfg.set_value(self.config_name, isChecked)
+        self.checkedChanged.emit(isChecked)
 
     def setValue(self, isChecked: bool):
         self.switchButton.setChecked(isChecked)
