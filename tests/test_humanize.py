@@ -70,6 +70,21 @@ def test_move_path_is_curved_and_ends_at_target() -> None:
     assert max(deviations) > 1.0
 
 
+def test_drag_points_have_a_small_wobble_and_exact_endpoint() -> None:
+    humanizer = _humanizer()
+    start = (100.0, 100.0)
+    end = (100.0, 500.0)
+    points = humanizer.drag_points(start, end, steps=20, max_lateral=2.0)
+    assert points[-1] == end
+    max_deviation = max(abs(x - 100.0) for x, _ in points)
+    assert 0.1 < max_deviation <= 2.0 + 1e-6
+
+
+def test_drag_lateral_follows_profile() -> None:
+    assert 0 < _humanizer("subtle").drag_lateral(1.0) <= 2.5
+    assert 0 < _humanizer("normal").drag_lateral(2.0) <= 5.0
+
+
 def test_action_delay_is_bounded_even_with_long_pauses() -> None:
     humanizer = _humanizer()
     for _ in range(300):

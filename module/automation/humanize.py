@@ -45,6 +45,7 @@ PROFILES: dict[str, dict] = {
         "move_min": 0.12,
         "move_max": 0.45,
         "curve": 0.04,
+        "drag_lateral": 1.5,
     },
     "normal": {
         "offset_sigma": 0.30,
@@ -66,6 +67,7 @@ PROFILES: dict[str, dict] = {
         "move_min": 0.12,
         "move_max": 0.60,
         "curve": 0.07,
+        "drag_lateral": 2.0,
     },
     "cautious": {
         "offset_sigma": 0.38,
@@ -87,6 +89,7 @@ PROFILES: dict[str, dict] = {
         "move_min": 0.14,
         "move_max": 0.80,
         "curve": 0.10,
+        "drag_lateral": 2.5,
     },
 }
 
@@ -94,6 +97,7 @@ PROFILES: dict[str, dict] = {
 # screenshot height and keep it inside the target's safe area.
 CLICK_OFFSET_PX_1080 = 6.0
 TARGET_SIZE_PX_1080 = 80.0
+DRAG_LATERAL_PX_1080 = 2.0
 
 
 def enabled() -> bool:
@@ -249,6 +253,39 @@ class Humanizer:
         points[-1] = (ex, ey)
         return points, step_delay
 
+    def drag_lateral(self, scale: float = 1.0) -> float:
+        """Maximum lateral wobble for a drag, in screenshot pixels."""
+        return float(self.profile["drag_lateral"]) * scale
+
+    def drag_points(
+        self,
+        start: tuple[float, float],
+        end: tuple[float, float],
+        steps: int,
+        max_lateral: float,
+    ) -> list[tuple[float, float]]:
+        """Straight drag plus a small sine-shaped lateral wobble.
+
+        The offset is zero at both endpoints, so the release point is exact.
+        """
+        sx, sy = float(start[0]), float(start[1])
+        ex, ey = float(end[0]), float(end[1])
+        dx, dy = ex - sx, ey - sy
+        length = math.hypot(dx, dy)
+        if steps < 2 or length < 2:
+            return [(ex, ey)]
+
+        ux, uy = dx / length, dy / length
+        px, py = -uy, ux
+        lateral = self._uniform(-max_lateral, max_lateral) if max_lateral > 0 else 0.0
+        points: list[tuple[float, float]] = []
+        for index in range(1, steps + 1):
+            u = index / steps
+            offset = math.sin(math.pi * u) * lateral
+            points.append((sx + dx * u + px * offset, sy + dy * u + py * offset))
+        points[-1] = (ex, ey)
+        return points
+
 
 humanizer = Humanizer()
 
@@ -305,3 +342,18 @@ def move_path(
     start: tuple[float, float], end: tuple[float, float], duration: float
 ) -> tuple[list[tuple[float, float]], float]:
     return humanizer.move_path(start, end, duration) if enabled() else ([], 0.0)
+
+
+def drag_lateral(scale: float = 1.0) -> float:
+    return humanizer.drag_lateral(scale) if enabled() else 0.0
+
+
+def drag_points(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    steps: int,
+    max_lateral: float,
+) -> list[tuple[float, float]]:
+    if not enabled():
+        return [(float(end[0]), float(end[1]))]
+    return humanizer.drag_points(start, end, steps, max_lateral)

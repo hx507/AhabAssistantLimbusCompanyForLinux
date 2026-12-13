@@ -197,7 +197,17 @@ class LinuxInput(AbstractInput):
 
     def mouse_drag(self, x, y, drag_time=0.1, dx=0, dy=0, move_back=True) -> None:
         self._press(x, y)
-        self._drag_to(x, y, dx, dy, drag_time)
+        if humanize.enabled() and bool(cfg.get_value("humanize_mouse_path", True)):
+            steps = max(6, int(max(0.1, drag_time) / 0.02))
+            height = self.handle.height(True) or 1080
+            lateral = humanize.drag_lateral(height / 1080)
+            points = humanize.drag_points((x, y), (x + dx, y + dy), steps, lateral)
+            step_delay = max(0.01, drag_time / steps)
+            for px, py in points:
+                self._move_pressed(int(round(px)), int(round(py)))
+                sleep(step_delay)
+        else:
+            self._drag_to(x, y, dx, dy, drag_time)
         sleep(0.5)
         self._release(x + dx, y + dy)
         self._last_pointer = (int(x + dx), int(y + dy))
@@ -220,10 +230,20 @@ class LinuxInput(AbstractInput):
         self.handle.xtest_button(_BUTTON_LEFT, True)
         sleep(max(0.1, humanize.click_hold(0.1)))
         steps = max(12, int(max(0.2, duration) / 0.02))
-        for index in range(1, steps + 1):
-            ratio = index / steps
-            self.handle.xtest_motion(*self._nested_point(x, y + int(dy * ratio)))
-            sleep(0.02)
+        if humanize.enabled() and bool(cfg.get_value("humanize_mouse_path", True)):
+            height = self.handle.height(True) or 1080
+            lateral = humanize.drag_lateral(height / 1080)
+            points = humanize.drag_points((x, y), (x, y + dy), steps, lateral)
+            for px, py in points:
+                self.handle.xtest_motion(
+                    *self._nested_point(int(round(px)), int(round(py)))
+                )
+                sleep(0.02)
+        else:
+            for index in range(1, steps + 1):
+                ratio = index / steps
+                self.handle.xtest_motion(*self._nested_point(x, y + int(dy * ratio)))
+                sleep(0.02)
         sleep(max(0.2, humanize.drag_hold(hold)))
         self.handle.xtest_button(_BUTTON_LEFT, False)
         self.wait_pause()
