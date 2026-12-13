@@ -9,9 +9,12 @@ class AbstractInput:
     Tips: 有特殊需求写在对应方法描述中
     """
 
+    supports_mouse_path = False
+
     def __init__(self) -> None:
         self.is_pause: bool = False
         self.restore_time: float | None = None
+        self._last_pointer: tuple[int, int] | None = None
 
     def set_pause(self) -> None:
         """
@@ -140,6 +143,10 @@ class AbstractInput:
             如果`direction`为正数, 输出日志: "鼠标滚动滚轮，拉近界面"
         """
         raise InterruptedError(f"未实现的输入方法 {self.__class__.__name__}.mouse_scroll")
+
+    def mouse_move_path(self, points, step_delay) -> bool:
+        """可选的人性化指针轨迹；不支持的后端直接跳过。"""
+        return False
 
     def mouse_to_blank(self, coordinate=(1, 1), move_back=False) -> None:
         """鼠标移动到空白位置，避免遮挡

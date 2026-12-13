@@ -56,6 +56,8 @@ _SHIFTED_CHARS = {
 class LinuxInput(AbstractInput):
     """Shared implementation for the foreground/background input modes."""
 
+    supports_mouse_path = True
+
     def __init__(self) -> None:
         super().__init__()
         self.use_post_message = True
@@ -93,8 +95,27 @@ class LinuxInput(AbstractInput):
         return rect[0] + int(x), rect[1] + int(y)
 
     # ---------------------------------------------------------------- mouse
+    def mouse_move_path(self, points, step_delay) -> bool:
+        """Humanized pointer path; points are in game-window coordinates."""
+        if not points:
+            return False
+        if self._mode() == "nested":
+            self.handle.set_input_focus()
+            for x, y in points:
+                self.handle.xtest_motion(*self._nested_point(int(round(x)), int(round(y))))
+                sleep(step_delay)
+        else:
+            self.set_active()
+            for x, y in points:
+                self.handle.send_motion(int(round(x)), int(round(y)))
+                sleep(step_delay)
+        self._last_pointer = (int(points[-1][0]), int(points[-1][1]))
+        self.wait_pause()
+        return True
+
     def mouse_click(self, x, y, times=1, move_back=False) -> bool:
         log.debug(f"点击位置:({x},{y})", stacklevel=2)
+        self._last_pointer = (int(x), int(y))
         hover = humanize.hover_delay(0.12)
         hold = humanize.click_hold(0.03)
         gap = humanize.click_gap(0.03)
@@ -131,11 +152,13 @@ class LinuxInput(AbstractInput):
     def mouse_to_blank(self, coordinate=(1, 1), move_back=False) -> None:
         # Background input deliberately does not move the real pointer.
         log.debug("鼠标移动到空白，避免遮挡（Linux 输入忽略）", stacklevel=2)
+        self._last_pointer = (int(coordinate[0]), int(coordinate[1]))
         if self._mode() == "nested":
             self.handle.xtest_motion(*self._nested_point(*coordinate))
         self.wait_pause()
 
     def mouse_move(self, coordinate=(1, 1)) -> None:
+        self._last_pointer = (int(coordinate[0]), int(coordinate[1]))
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(*coordinate))
@@ -177,6 +200,7 @@ class LinuxInput(AbstractInput):
         self._drag_to(x, y, dx, dy, drag_time)
         sleep(0.5)
         self._release(x + dx, y + dy)
+        self._last_pointer = (int(x + dx), int(y + dy))
         self.wait_pause()
 
     def mouse_drag_stable(self, x, y, dy, duration=1.2, hold=0.3, move_back=False) -> None:
@@ -189,6 +213,7 @@ class LinuxInput(AbstractInput):
         if self._mode() != "nested":
             self.mouse_drag(x, y, drag_time=duration, dy=dy, move_back=move_back)
             return
+        self._last_pointer = (int(x), int(y + dy))
         self.handle.set_input_focus()
         self.handle.xtest_motion(*self._nested_point(x, y))
         sleep(max(0.2, humanize.hover_delay(0.2)))
@@ -233,6 +258,7 @@ class LinuxInput(AbstractInput):
     def mouse_scroll_at(self, x, y, direction: int = -3) -> bool:
         """在指定窗口坐标处滚动滚轮，用于列表/队伍选择等局部滚动区域。"""
         log.debug(f"鼠标在({x},{y})滚动滚轮", stacklevel=2)
+        self._last_pointer = (int(x), int(y))
         button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
         hover = humanize.hover_delay(0.12)
         gap = humanize.scroll_interval(0.03)
@@ -260,6 +286,7 @@ class LinuxInput(AbstractInput):
         width = max(1, self.handle.width(True))
         height = max(1, self.handle.height(True))
         center_x, center_y = width // 2, height // 2
+        self._last_pointer = (int(center_x), int(center_y))
         hover = humanize.hover_delay(0.12)
         gap = humanize.scroll_interval(0.03)
         if self._mode() == "nested":

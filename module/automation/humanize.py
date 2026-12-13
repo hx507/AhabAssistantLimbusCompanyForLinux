@@ -41,6 +41,10 @@ PROFILES: dict[str, dict] = {
         "key_interval": (0.070, 0.020, 0.040, 0.140),
         "drag_hold": (0.28, 0.05, 0.20, 0.42),
         "scroll_interval": (0.045, 0.015, 0.025, 0.100),
+        "move_sigma": 0.12,
+        "move_min": 0.12,
+        "move_max": 0.45,
+        "curve": 0.04,
     },
     "normal": {
         "offset_sigma": 0.30,
@@ -58,6 +62,10 @@ PROFILES: dict[str, dict] = {
         "key_interval": (0.080, 0.025, 0.040, 0.180),
         "drag_hold": (0.30, 0.06, 0.20, 0.50),
         "scroll_interval": (0.055, 0.020, 0.025, 0.130),
+        "move_sigma": 0.16,
+        "move_min": 0.12,
+        "move_max": 0.60,
+        "curve": 0.07,
     },
     "cautious": {
         "offset_sigma": 0.38,
@@ -75,12 +83,17 @@ PROFILES: dict[str, dict] = {
         "key_interval": (0.090, 0.030, 0.045, 0.200),
         "drag_hold": (0.34, 0.07, 0.22, 0.55),
         "scroll_interval": (0.065, 0.025, 0.030, 0.150),
+        "move_sigma": 0.20,
+        "move_min": 0.14,
+        "move_max": 0.80,
+        "curve": 0.10,
     },
 }
 
 # Base maximum click offset at 1080p. Callers scale this with the actual
 # screenshot height and keep it inside the target's safe area.
 CLICK_OFFSET_PX_1080 = 6.0
+TARGET_SIZE_PX_1080 = 80.0
 
 
 def enabled() -> bool:
@@ -181,6 +194,46 @@ class Humanizer:
     def scroll_interval(self) -> float:
         return self._lognormal(*self.profile["scroll_interval"])
 
+    def move_duration(self, distance: float, target_size: float) -> float:
+        """Fitts's-law movement time with a small right-skewed jitter."""
+        if distance <= 1:
+            return 0.0
+        p = self.profile
+        base = 0.12 + 0.11 * math.log2(distance / max(target_size, 1.0) + 1.0)
+        value = base * math.exp(self._gauss(0.0, float(p["move_sigma"])))
+        return _clip(value, p["move_min"], p["move_max"])
+
+    def move_path(
+        self, start: tuple[float, float], end: tuple[float, float], duration: float
+    ) -> tuple[list[tuple[float, float]], float]:
+        """Cubic Bézier path with smoothstep timing and a slight random arc."""
+        sx, sy = float(start[0]), float(start[1])
+        ex, ey = float(end[0]), float(end[1])
+        dx, dy = ex - sx, ey - sy
+        length = math.hypot(dx, dy)
+        if duration <= 0 or length < 2:
+            return [(ex, ey)], 0.0
+
+        p = self.profile
+        steps = max(8, min(30, int(duration / 0.025)))
+        step_delay = duration / steps
+        ux, uy = dx / length, dy / length
+        px, py = -uy, ux
+        curve = length * self._uniform(-float(p["curve"]), float(p["curve"]))
+        c1x, c1y = sx + dx * 0.33 + px * curve, sy + dy * 0.33 + py * curve
+        c2x, c2y = sx + dx * 0.66 - px * curve * 0.6, sy + dy * 0.66 - py * curve * 0.6
+
+        points: list[tuple[float, float]] = []
+        for index in range(1, steps + 1):
+            u = index / steps
+            t = u * u * (3.0 - 2.0 * u)
+            mt = 1.0 - t
+            x = mt**3 * sx + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t**3 * ex
+            y = mt**3 * sy + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t**3 * ey
+            points.append((x, y))
+        points[-1] = (ex, ey)
+        return points, step_delay
+
 
 humanizer = Humanizer()
 
@@ -223,3 +276,13 @@ def drag_hold(default: float) -> float:
 
 def scroll_interval(default: float) -> float:
     return humanizer.scroll_interval() if enabled() else default
+
+
+def move_duration(distance: float, target_size: float) -> float:
+    return humanizer.move_duration(distance, target_size) if enabled() else 0.0
+
+
+def move_path(
+    start: tuple[float, float], end: tuple[float, float], duration: float
+) -> tuple[list[tuple[float, float]], float]:
+    return humanizer.move_path(start, end, duration) if enabled() else ([], 0.0)

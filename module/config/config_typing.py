@@ -342,6 +342,9 @@ class ConfigModel(BaseModel):
     humanize_profile: str
     """输入随机化强度：subtle/normal/cautious"""
 
+    humanize_mouse_path: bool
+    """是否使用带弧线的鼠标移动路径"""
+
     use_post_message: bool
     """是否使用PostMessage进行输入"""
 

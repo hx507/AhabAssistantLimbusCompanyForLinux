@@ -341,16 +341,36 @@ class Automation(metaclass=SingletonMeta):
             interval = cfg.mouse_action_interval
         interval = humanize.jitter_interval(interval)
 
+        # 先算目标位置，这样鼠标移动可以藏在等待时间的尾部，而不是额外增加延迟。
+        x, y = self.calculate_click_position(coordinates, offset)
+        move_duration = 0.0
+        move_points: list[tuple[float, float]] = []
+        move_step = 0.0
+        if (
+            action == "click"
+            and humanize.enabled()
+            and bool(cfg.get_value("humanize_mouse_path", True))
+            and getattr(self.input_handler, "supports_mouse_path", False)
+        ):
+            start = getattr(self.input_handler, "_last_pointer", None)
+            if start is not None:
+                height = getattr(self.screenshot, "height", 1080) or 1080
+                target_size = humanize.TARGET_SIZE_PX_1080 * (height / 1080)
+                move_duration = humanize.move_duration(
+                    math.hypot(x - start[0], y - start[1]), target_size
+                )
+                if move_duration > 0:
+                    move_points, move_step = humanize.move_path(start, (x, y), move_duration)
+
         if self.last_click_time == 0:
             self.last_click_time = time.time()
         wait_time = max(0, interval - (time.time() - self.last_click_time))
         if action == "click":
             wait_time += humanize.action_delay()
+            wait_time = max(0, wait_time - move_duration)
         time.sleep(wait_time)
 
-        # 计算传入的位置
         self._interaction_gate.wait(timeout=GATE_WAIT_TIMEOUT)
-        x, y = self.calculate_click_position(coordinates, offset)
 
         # 定义鼠标操作映射
         action_map = {
@@ -362,6 +382,8 @@ class Automation(metaclass=SingletonMeta):
         # 根据操作类型执行相应的鼠标操作
         if action in action_map:
             if action == "click":
+                if move_points:
+                    self.mouse_move_path(move_points, move_step)
                 self.mouse_click(x, y, times=times)
             elif action == "drag":
                 self.mouse_drag(x, y, drag_time=drag_time, dx=dx, dy=dy)

@@ -32,6 +32,32 @@ def test_timing_ranges_follow_the_profile() -> None:
         assert 0.025 <= humanizer.scroll_interval() <= 0.130
 
 
+def test_move_duration_is_bounded() -> None:
+    humanizer = _humanizer()
+    for distance in (2, 50, 200, 1000, 4000):
+        duration = humanizer.move_duration(distance, 80.0)
+        assert 0.12 <= duration <= 0.60
+    assert humanizer.move_duration(0, 80.0) == 0.0
+
+
+def test_move_path_is_curved_and_ends_at_target() -> None:
+    humanizer = _humanizer()
+    start = (100.0, 100.0)
+    end = (600.0, 300.0)
+    points, step_delay = humanizer.move_path(start, end, 0.4)
+    assert len(points) >= 8
+    assert step_delay > 0
+    assert points[-1] == end
+
+    # Maximum perpendicular deviation from the straight start->end line.
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    deviations = [
+        abs((x - start[0]) * dy - (y - start[1]) * dx) / length for x, y in points
+    ]
+    assert max(deviations) > 1.0
+
+
 def test_action_delay_is_bounded_even_with_long_pauses() -> None:
     humanizer = _humanizer()
     for _ in range(300):
