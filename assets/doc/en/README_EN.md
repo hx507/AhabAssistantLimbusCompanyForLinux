@@ -30,6 +30,8 @@ This is the Linux port of [AALC (AhabAssistantLimbusCompany)](https://github.com
 
 The Linux build runs the game through Steam/Proton and uses a **gamescope** nested X11 display for background screenshots and input. It does not steal desktop focus or move the real mouse.
 
+You can download a Linux binary package from [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases), or run from source.
+
 ## Features
 
 - **Daily automation**: EXP/Thread Luxcavation, daily/weekly rewards, mail
@@ -40,8 +42,9 @@ The Linux build runs the game through Steam/Proton and uses a **gamescope** nest
   - Weighted theme-pack selection
   - Route planning that prefers event nodes
 - MAA-style GUI
-- Multi-resolution game windows
-- Optional after-run actions: close game, sleep/hibernate/lock/shutdown
+- Multi-resolution game windows, including monitor-native and resized gamescope windows
+- Optional after-run actions: close game, exit emulator/AALC, sleep/hibernate/lock/shutdown
+- **Input humanization (experimental)**: randomized click offsets, action timing, mouse movement and drag paths; off by default
 
 ### Highlights
 
@@ -66,6 +69,20 @@ See the [advanced settings guide](Custom_setting_EN.md).
 
 ## Install and run
 
+### Option 1: download the binary package (recommended)
+
+Download the latest `AALC_*_linux_x86_64.tar.zst` from [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases):
+
+```bash
+tar --zstd -xf AALC_*_linux_x86_64.tar.zst
+cd AALC
+./AALC
+```
+
+The package bundles Python, Qt and OCR dependencies. The system still needs `gamescope` and `7z`, and KDE Plasma is recommended for gamescope background screenshots. To upgrade, download the new release and replace the program directory; your configuration is preserved.
+
+### Option 2: run from source
+
 ```bash
 git clone https://github.com/hx507/AhabAssistantLimbusCompanyForLinux
 cd AhabAssistantLimbusCompanyForLinux
@@ -89,10 +106,10 @@ Example Linux dependencies:
 
 ```bash
 # openSUSE
-sudo zypper install gamescope 7zip
+sudo zypper install gamescope 7zip zstd
 
 # Debian/Ubuntu (package names may differ)
-sudo apt install gamescope 7zip
+sudo apt install gamescope 7zip zstd
 ```
 
 ## Launch the game
@@ -131,6 +148,16 @@ Settings → Game Settings → Input mode:
 - **Background (gamescope nested X11)**: recommended. The game runs inside gamescope/Xephyr; AALC injects XTest input into the nested display without taking desktop focus.
 - **Foreground**: activates the game window before input; use it when the game runs directly on the desktop XWayland display.
 
+### Input humanization (experimental)
+
+Settings → Experimental:
+
+- **Input humanization**: master switch, off by default. When off, AALC keeps its original fixed timing.
+- **Humanization profile**: Subtle (recommended), Normal, Cautious. Higher profiles add more click offset, timing variance and occasional longer pauses.
+- **Mouse movement path**: when enabled, the pointer follows a curved path and drags get a small lateral wobble. When disabled, only position offsets and timing randomization remain.
+
+Humanization only changes input position, timing and paths; recognition and task decisions are unchanged. If clicks start missing, switch to Subtle or turn it off.
+
 ### Hotkeys
 
 **CTRL+Q** stops the task, **ALT+P** pauses, and **ALT+R** resumes. Hotkeys can be changed in Settings.
@@ -153,7 +180,7 @@ Image resource sync mirrors the remote `AALCImageResources` repository exactly:
 
 - Daily tasks use `systemd --user` timers.
 - Autostart uses `~/.config/autostart`.
-- Auto-update is disabled on Linux; update with `git pull`.
+- Auto-update is disabled on Linux: source users update with `git pull`; binary users download a new release and replace the program directory.
 
 ### Emulator
 
@@ -239,7 +266,7 @@ Linux port and adaptation: see the commit history of this fork.
 - [ ] Excel/chart reports for run statistics
 - [ ] Improve code documentation
 - [ ] GUI for theme-pack configuration
-- [ ] Linux binary release packages
+- [x] Linux binary release packages
 - [ ] Continue fixing bugs
 - [ ] …
 
@@ -247,10 +274,11 @@ Linux port and adaptation: see the commit history of this fork.
 
 ## Build and development
 
-- [Build guide](build_guide_EN.md) (Linux source runs are the primary target)
+- [Build guide](build_guide_EN.md) (source runs and Linux binary packaging)
 - Development guide (Chinese): [develop_guide.md](/assets/doc/zh/develop_guide.md)
 - [Upstream merge guide](/UPSTREAM_MERGE.md) (for maintainers/agents)
 - i18n: [translateGuide.md](translateGuide.md)
+- Linux packaging: `uv run python scripts/build_linux.py --version <version>`; pushing a `V*-linux*` tag builds a draft release with `.github/workflows/release-linux.yaml`
 
 ## Contributing
 

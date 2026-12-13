@@ -30,6 +30,8 @@
 
 Linux 版通过 Steam/Proton 运行游戏，并使用 **gamescope** 的嵌套 X11 进行后台截图与输入；不会抢占桌面焦点，也不会移动真实鼠标。
 
+可以直接下载 [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases) 中的 Linux 二进制包，也可以从源码运行。
+
 ## 功能简介
 
 - **自动日常**：自动刷经验本、纽本，领取日常/周常奖励，领取邮件
@@ -41,8 +43,9 @@ Linux 版通过 Steam/Proton 运行游戏，并使用 **gamescope** 的嵌套 X1
   - 配置智能路线规划（优先选择事件节点）
 - 仿 MAA 式 GUI
 - 所见即所得，操作简单
-- 支持多分辨率游戏窗口执行
-- 支持任务完成后自动关闭游戏、睡眠/休眠/锁屏/关机等操作
+- 支持多分辨率游戏窗口执行，自动适配显示器原生分辨率与缩放后的 gamescope 窗口
+- 支持任务完成后自动关闭游戏、退出模拟器/AALC、睡眠/休眠/锁屏/关机等操作
+- **输入随机化（实验性）**：点击偏移、操作节奏、鼠标移动与拖拽路径随机化，默认关闭
 
 ### 特色功能
 
@@ -69,6 +72,20 @@ Linux 版通过 Steam/Proton 运行游戏，并使用 **gamescope** 的嵌套 X1
 
 ## 安装与运行
 
+### 方式一：下载二进制包（推荐）
+
+从 [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases) 下载最新的 `AALC_*_linux_x86_64.tar.zst`：
+
+```bash
+tar --zstd -xf AALC_*_linux_x86_64.tar.zst
+cd AALC
+./AALC
+```
+
+发布包已经包含 Python、Qt 与 OCR 依赖；系统仍需安装 `gamescope`、`7z`，并推荐使用 KDE Plasma 以获得 gamescope 后台截图能力。升级时下载新 release 覆盖程序目录即可，配置文件会保留。
+
+### 方式二：从源码运行
+
 ```bash
 git clone https://github.com/hx507/AhabAssistantLimbusCompanyForLinux
 cd AhabAssistantLimbusCompanyForLinux
@@ -92,10 +109,10 @@ Linux 依赖安装示例：
 
 ```bash
 # openSUSE
-sudo zypper install gamescope 7zip
+sudo zypper install gamescope 7zip zstd
 
 # Debian/Ubuntu（包名可能不同）
-sudo apt install gamescope 7zip
+sudo apt install gamescope 7zip zstd
 ```
 
 ## 启动游戏
@@ -134,6 +151,16 @@ AALC 会读取游戏的实际客户区大小，不写死 1920×1080。任务启�
 - **后台模式（gamescope 嵌套 X11）**：推荐。游戏需要运行在 gamescope/Xephyr 中，AALC 在嵌套显示内发送 XTest 输入，不占用桌面焦点。
 - **前台模式**：输入前激活游戏窗口，适用于游戏直接运行在桌面 XWayland、没有嵌套显示的情况。
 
+### 输入随机化（实验性）
+
+设置 → 实验性：
+
+- **输入随机化**：总开关，默认关闭；关闭时保持原有固定节奏。
+- **输入随机化强度**：轻微（推荐）/ 中等 / 谨慎。强度越高，点击偏移、操作间隔和偶发长停顿越明显。
+- **鼠标移动路径**：开启后鼠标移动使用带弧线的路径，拖拽加入轻微横向抖动；关闭后只保留位置偏移与时间随机化。
+
+随机化只影响输入位置、时序和路径，不改变识别结果与任务决策。如果出现漏点，请先改用“轻微”或关闭该功能。
+
 ### 快捷键
 
 任务运行过程中可以使用 **CTRL+Q** 终止、**ALT+P** 暂停、**ALT+R** 恢复。快捷键可在设置界面修改。
@@ -164,7 +191,7 @@ Wayland 下全局快捷键可能受限（尤其是 gamescope 窗口），此时�
 
 - 每日任务使用 `systemd --user` 定时器。
 - 开机自启使用 `~/.config/autostart`。
-- Linux 上自动更新已禁用，请使用 `git pull` 更新程序。
+- Linux 上自动更新已禁用：源码用户使用 `git pull`，二进制包用户下载新 release 覆盖程序目录。
 
 ### 模拟器
 
@@ -251,7 +278,7 @@ Linux 移植与适配：见本 fork 的提交记录。
 - [ ] 将运行期间的统计生成为 Excel 文件或图表，提高可阅读性
 - [ ] 完善代码函数注释文档
 - [ ] 针对主题包配置提供 GUI
-- [ ] 提供 Linux 二进制发布包
+- [x] 提供 Linux 二进制发布包
 - [ ] 持续修复 BUG
 - [ ] ……
 
@@ -259,10 +286,11 @@ Linux 移植与适配：见本 fork 的提交记录。
 
 ## 构建与开发
 
-- [构建指南](assets/doc/zh/build_guide.md)（Linux 以源码运行为主）
+- [构建指南](assets/doc/zh/build_guide.md)（源码运行与 Linux 二进制打包）
 - [开发指南](assets/doc/zh/develop_guide.md)
 - [上游合并指南](UPSTREAM_MERGE.md)（给后续维护者/Agent）
 - 多语言（i18n）：参考 [多语言支持](assets/doc/zh/translateGuide.md)
+- Linux 打包：`uv run python scripts/build_linux.py --version <版本>`；推送 `V*-linux*` 标签会由 `.github/workflows/release-linux.yaml` 构建草稿 release
 
 ## 参与开发
 

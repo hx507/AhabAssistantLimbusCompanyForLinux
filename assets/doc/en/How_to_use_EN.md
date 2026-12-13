@@ -286,10 +286,20 @@ Settings → Game Settings → Input mode:
 - **Background (gamescope nested X11)**: recommended; the game must run inside gamescope/Xephyr.
 - **Foreground**: activates the game window before input; use it when the game runs directly on the desktop XWayland display.
 
+### Input humanization (experimental)
+
+Settings → Experimental:
+
+- **Input humanization**: master switch, off by default. When off, clicks and keys keep the original fixed timing.
+- **Humanization profile**: Subtle (recommended), Normal, Cautious. Higher profiles add more click offset, timing variance and occasional longer pauses.
+- **Mouse movement path**: when enabled, the pointer follows a curved path and drags get a small lateral wobble. When disabled, only position offsets and timing randomization remain.
+
+This only changes input position, timing and paths; recognition and task decisions are unchanged. If clicks start missing, switch to Subtle or turn it off.
+
 ### Notes
 
 - Do not minimize the gamescope window; KWin ScreenShot2 captures may fail or turn black.
-- Auto-update is disabled on Linux; use `git pull`. Daily tasks use `systemd --user` timers, and autostart uses `~/.config/autostart`.
+- Auto-update is disabled on Linux: source users update with `git pull`, binary users download a new release. Daily tasks use `systemd --user` timers, and autostart uses `~/.config/autostart`.
 - Only the generic ADB simulator option is available; MuMu/BlueStacks remain Windows-only.
 - Global hotkeys may be limited under Wayland; prefer the GUI start/pause/stop buttons.
 - Image resource sync mirrors the remote resource repository exactly. If the remote manifest is older than the local app, it may delete newer local images (for example Schemacraft assets). Cancel the prompt or disable “Image resource auto sync” if you want to keep them.
