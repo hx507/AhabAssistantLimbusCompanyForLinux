@@ -71,14 +71,35 @@ jobs:
           sed "s/{{VERSION}}/${RELEASE_TAG}/g" \
             .github/release-notes-linux.md > "${RUNNER_TEMP}/release-notes.md"
 
-      - name: Create draft release
+      - name: Remove obsolete release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            exit 0
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' |
+          while IFS= read -r asset; do
+            case "$asset" in
+              *.tar.gz)
+                gh release delete-asset "$RELEASE_TAG" "$asset" \
+                  --repo "$GITHUB_REPOSITORY" --yes
+                ;;
+            esac
+          done
+
+      - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           draft: false
-          prerelease: true
+          prerelease: false
+          make_latest: true
           body_path: ${{ runner.temp }}/release-notes.md
           files: |
             dist/*.tar.zst
