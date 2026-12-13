@@ -500,6 +500,48 @@ class SettingInterface(QWidget):
             parent=self.experimental_group,
         )
 
+        self.humanize_input_card = SwitchSettingCard(
+            FIF.SPEED_HIGH,
+            QT_TRANSLATE_NOOP("SwitchSettingCard", "输入随机化"),
+            QT_TRANSLATE_NOOP(
+                "SwitchSettingCard",
+                "随机化点击偏移、鼠标移动路径和输入节奏，降低固定脚本感；默认关闭",
+            ),
+            config_name="humanize_input",
+            parent=self.experimental_group,
+        )
+        self.humanize_profile_card = ComboBoxSettingCard(
+            "humanize_profile",
+            FIF.SPEED_MEDIUM,
+            QT_TRANSLATE_NOOP("ComboBoxSettingCard", "输入随机化强度"),
+            QT_TRANSLATE_NOOP(
+                "ComboBoxSettingCard",
+                "轻微增加的延迟最少；谨慎模式的停顿和偏移更明显",
+            ),
+            texts={
+                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "轻微（推荐）"): "subtle",
+                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "中等"): "normal",
+                QT_TRANSLATE_NOOP("ComboBoxSettingCard", "谨慎"): "cautious",
+            },
+            parent=self.experimental_group,
+        )
+        self.humanize_mouse_path_card = SwitchSettingCard(
+            FIF.MOVE,
+            QT_TRANSLATE_NOOP("SwitchSettingCard", "鼠标移动路径"),
+            QT_TRANSLATE_NOOP(
+                "SwitchSettingCard",
+                "使用带弧线的鼠标移动路径；关闭后只保留点击偏移与时间随机化",
+            ),
+            config_name="humanize_mouse_path",
+            parent=self.experimental_group,
+        )
+
+        enabled = bool(cfg.get_value("humanize_input", False))
+        self.humanize_profile_card.setEnabled(enabled)
+        self.humanize_mouse_path_card.setEnabled(enabled)
+        self.humanize_input_card.checkedChanged.connect(self.humanize_profile_card.setEnabled)
+        self.humanize_input_card.checkedChanged.connect(self.humanize_mouse_path_card.setEnabled)
+
     def _on_hard_mirror_chance_confirm(self, _: int) -> None:
         """手动调整困难模式次数后，同步刷新自动切换时间戳。
 
@@ -564,6 +606,9 @@ class SettingInterface(QWidget):
 
         self.experimental_group.addSettingCard(self.hdr_warning_card)
         self.experimental_group.addSettingCard(self.keep_screen_awake_card)
+        self.experimental_group.addSettingCard(self.humanize_input_card)
+        self.experimental_group.addSettingCard(self.humanize_profile_card)
+        self.experimental_group.addSettingCard(self.humanize_mouse_path_card)
 
         # 再把各个分组按页面顺序加入主滚动布局。
         self.expand_layout.addWidget(self.game_setting_group)
@@ -837,6 +882,9 @@ class SettingInterface(QWidget):
         self.experimental_group.retranslateUi()
         self.hdr_warning_card.retranslateUi()
         self.keep_screen_awake_card.retranslateUi()
+        self.humanize_input_card.retranslateUi()
+        self.humanize_profile_card.retranslateUi()
+        self.humanize_mouse_path_card.retranslateUi()
 
     def __onThemeCardChanged(self):
         theme_mode = cfg.get_value("theme_mode")
