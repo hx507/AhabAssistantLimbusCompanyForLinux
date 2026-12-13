@@ -186,6 +186,14 @@ Then run the app and check:
 - **`scripts/build_linux.py` is the Linux packager.** It copies `assets`,
   translations, README/LICENSE and the version marker, then writes
   `dist/AALC_<version>_linux_x86_64.tar.zst`.
+- **Release builds run headless.** `pynput` selects its X11 backend at runtime
+  and its PyInstaller hook imports the backend while collecting submodules; a
+  build without `DISPLAY` silently drops `pynput.keyboard._xorg` unless
+  `main.spec` force-includes the X11 modules. `scripts/smoke_test_linux.sh`
+  starts the extracted archive under Xvfb in CI, so keep that step.
+- **Test the archive, not only `dist/AALC`.** The smoke test extracts the
+  `.tar.zst` and checks that the GUI is still alive after startup; it catches
+  missing dynamic imports that a source run would not.
 - **Linux releases use `V*-linux*` tags** and
   `.github/workflows/release-linux.yaml`. The workflow runs ruff/pytest, builds
   on Ubuntu 22.04 (glibc 2.35), and creates a **draft** release with a SHA-256

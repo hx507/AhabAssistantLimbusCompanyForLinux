@@ -27,12 +27,35 @@ for v in yaml_paths:
 
 add_data = list(set(yaml_add_data + onnx_add_data))
 
+hiddenimports = []
+if sys.platform.startswith("linux"):
+    # pynput picks keyboard/mouse._xorg at runtime. Its PyInstaller hook uses
+    # collect_submodules(), which imports the backend; on a headless build
+    # machine that import fails without DISPLAY, so the X11 backend would be
+    # silently omitted. Force the runtime X11 modules into the bundle.
+    hiddenimports += [
+        "pynput.keyboard._xorg",
+        "pynput.mouse._xorg",
+        "pynput._util.xorg",
+        "pynput._util.xorg_keysyms",
+        "Xlib",
+        "Xlib.display",
+        "Xlib.ext",
+        "Xlib.ext.randr",
+        "Xlib.ext.xtest",
+        "Xlib.keysymdef",
+        "Xlib.keysymdef.xkb",
+        "Xlib.protocol",
+        "Xlib.X",
+        "Xlib.XK",
+    ]
+
 a = Analysis(
     ["main.py"],
     pathex=[],
     binaries=[],
     datas=add_data,
-    hiddenimports=[],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
