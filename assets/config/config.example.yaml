@@ -52,6 +52,8 @@ after_completion_power_action: "none" # 脚本结束后的最终动作（单选�
 screenshot_interval: 0.85 # 截图间隔时间
 mouse_action_interval: 0.5 # 鼠标操作间隔时间
 mouse_down_duration: 0.1 # 鼠标按下持续时间
+humanize_input: False # 随机化点击偏移与输入节奏，降低固定脚本感
+humanize_profile: "subtle" # 随机化强度：subtle/normal/cautious
 use_post_message: False # 是否使用PostMessage进行输入
 
 resonate_with_Ahab: False # 是否播放亚哈语录

@@ -9,6 +9,7 @@ import win32con
 import win32gui
 from pywintypes import error as PyWinTypesError
 
+import module.automation.humanize as humanize
 from module.config import cfg
 from utils.singletonmeta import SingletonMeta
 
@@ -167,9 +168,21 @@ class Input(WinAbstractInput, metaclass=SingletonMeta):
         msg = f"点击位置:({x},{y})"
         log.debug(msg, stacklevel=2)
         x, y = self.pos_offset(x, y)
-        for i in range(times):
-            pyautogui.click(x, y)
-            # 多次点击执行很快所以暂停放到循环外
+        if humanize.enabled():
+            hover = humanize.hover_delay(0.12)
+            hold = humanize.click_hold(0.03)
+            gap = humanize.click_gap(0.03)
+            for _ in range(times):
+                pyautogui.moveTo(x, y)
+                sleep(hover)
+                pyautogui.mouseDown()
+                sleep(hold)
+                pyautogui.mouseUp()
+                sleep(gap)
+        else:
+            for i in range(times):
+                pyautogui.click(x, y)
+                # 多次点击执行很快所以暂停放到循环外
 
         if move_back and current_mouse_position:
             self.mouse_move(current_mouse_position)
@@ -294,6 +307,11 @@ class Input(WinAbstractInput, metaclass=SingletonMeta):
             self.mouse_move(current_mouse_position)
 
     def key_press(self, key):
+        if humanize.enabled():
+            pyautogui.keyDown(key)
+            sleep(humanize.key_hold(0.03))
+            pyautogui.keyUp(key)
+            return
         return pyautogui.press(key)
 
     def input_text(self, text: str):
@@ -306,7 +324,7 @@ class Input(WinAbstractInput, metaclass=SingletonMeta):
             pyperclip.copy(text)
         except Exception:
             try:
-                pyautogui.typewrite(text)
+                pyautogui.typewrite(text, interval=humanize.key_interval(0.0))
                 return
             except Exception:
                 log.error("pyautogui 直接输入失败")
@@ -360,13 +378,26 @@ class BackgroundInput(WinAbstractInput, metaclass=SingletonMeta):
 
         msg = f"点击位置:({x},{y})"
         log.debug(msg, stacklevel=2)
-        for i in range(times):
-            self.set_mouse_pos(x, y)
-            self.set_active()
-            self.mouse_down(x, y)
-            sleep(0.03)
-            self.mouse_up(x, y)
-            # 多次点击执行很快所以暂停放到循环外
+        if humanize.enabled():
+            hover = humanize.hover_delay(0.0)
+            hold = humanize.click_hold(0.03)
+            gap = humanize.click_gap(0.0)
+            for _ in range(times):
+                self.set_mouse_pos(x, y)
+                self.set_active()
+                sleep(hover)
+                self.mouse_down(x, y)
+                sleep(hold)
+                self.mouse_up(x, y)
+                sleep(gap)
+        else:
+            for i in range(times):
+                self.set_mouse_pos(x, y)
+                self.set_active()
+                self.mouse_down(x, y)
+                sleep(0.03)
+                self.mouse_up(x, y)
+                # 多次点击执行很快所以暂停放到循环外
 
         if move_back and current_mouse_position:
             self.mouse_move(current_mouse_position)
@@ -605,6 +636,7 @@ class BackgroundInput(WinAbstractInput, metaclass=SingletonMeta):
         """
         self.set_active()
         self.key_down(key)
+        sleep(humanize.key_hold(0.0))
         self.key_up(key)
 
     def input_text(self, text: str):
@@ -630,7 +662,7 @@ class BackgroundInput(WinAbstractInput, metaclass=SingletonMeta):
                     win32api.PostMessage(hwnd, win32con.WM_CHAR, char_code, 0)
                 else:
                     win32api.SendMessage(hwnd, win32con.WM_CHAR, char_code, 0)
-                sleep(0.01)  # 字符之间的延迟，防止字符丢失
+                sleep(humanize.key_interval(0.01))  # 字符之间延迟，防止字符丢失
         except Exception as e:
             log.debug(f"通过 WM_CHAR 输入文本失败: {e}")
 
@@ -878,6 +910,7 @@ class WindowMoveInput(WinAbstractInput, metaclass=SingletonMeta):
         """
         self.set_active()
         self.key_down(key)
+        sleep(humanize.key_hold(0.0))
         self.key_up(key)
 
     def input_text(self, text: str):
@@ -903,7 +936,7 @@ class WindowMoveInput(WinAbstractInput, metaclass=SingletonMeta):
                     win32api.PostMessage(hwnd, win32con.WM_CHAR, char_code, 0)
                 else:
                     win32api.SendMessage(hwnd, win32con.WM_CHAR, char_code, 0)
-                sleep(0.01)  # 字符之间的延迟，防止字符丢失
+                sleep(humanize.key_interval(0.01))  # 字符之间延迟，防止字符丢失
         except Exception as e:
             log.debug(f"通过 WM_CHAR 输入文本失败: {e}")
 
@@ -951,8 +984,10 @@ class WindowMoveInput(WinAbstractInput, metaclass=SingletonMeta):
             else:
                 self._set_window_pos(x, y)
             self.set_active()
+            sleep(humanize.hover_delay(0.0))
             self.mouse_down(x, y)
             self.mouse_up(x, y)
+            sleep(humanize.click_gap(0.0))
         assert pos is not None
         screen.handle.set_window_pos(*pos)
         self.wait_pause()
