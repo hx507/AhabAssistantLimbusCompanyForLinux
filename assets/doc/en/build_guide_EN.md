@@ -45,8 +45,7 @@ uv run python scripts/build_linux.py --version V1.6.3-linux.1
 The script runs PyInstaller, copies `assets`/translations/README, and writes:
 
 ```text
-dist/AALC_<version>_linux_x86_64.tar.gz
-dist/AALC_<version>_linux_x86_64.tar.zst  # also produced when zstd is available
+dist/AALC_<version>_linux_x86_64.tar.zst
 ```
 
 Run the packaged build:
@@ -95,4 +94,4 @@ See the [development guide](/assets/doc/zh/develop_guide.md) for details (Chines
 
 ## 7z dependency
 
-The repository no longer bundles `7za.exe`. Linux uses system `7z`/`7za`/`7zr`. Image resource sync extracts `.7z` archives, so make sure `7z` is on PATH. Releases use `.tar.gz` by default; build hosts with `zstd` also get a smaller `.tar.zst`.
+The repository no longer bundles `7za.exe`. Linux uses system `7z`/`7za`/`7zr`. Image resource sync extracts `.7z` archives, so make sure `7z` is on PATH.

@@ -78,25 +78,13 @@ def _prune_bundle(app_dir: Path) -> None:
             model.unlink(missing_ok=True)
 
 
-def _make_archives(version: str) -> list[Path]:
-    base = f"{APP_NAME}_{version}_linux_x86_64"
-    archives: list[Path] = []
-
-    # .tar.gz is the universal asset: Ark and older archive managers handle it
-    # without extra codecs.  Keep .tar.zst as a smaller optional download when
-    # zstd is available.
-    gzip_archive = DIST / f"{base}.tar.gz"
-    gzip_archive.unlink(missing_ok=True)
-    _run(["tar", "-czf", str(gzip_archive), "-C", str(DIST), APP_NAME])
-    archives.append(gzip_archive)
-
-    if shutil.which("zstd"):
-        zstd_archive = DIST / f"{base}.tar.zst"
-        zstd_archive.unlink(missing_ok=True)
-        _run(["tar", "--zstd", "-cf", str(zstd_archive), "-C", str(DIST), APP_NAME])
-        archives.append(zstd_archive)
-
-    return archives
+def _make_archive(version: str) -> Path:
+    if not shutil.which("zstd"):
+        raise SystemExit("zstd not found; install it to create the .tar.zst release archive")
+    archive = DIST / f"{APP_NAME}_{version}_linux_x86_64.tar.zst"
+    archive.unlink(missing_ok=True)
+    _run(["tar", "--zstd", "-cf", str(archive), "-C", str(DIST), APP_NAME])
+    return archive
 
 
 def main() -> int:
@@ -128,11 +116,10 @@ def main() -> int:
 
     app_dir = _copy_runtime_files(args.version)
     _prune_bundle(app_dir)
-    archives = _make_archives(args.version)
+    archive = _make_archive(args.version)
 
-    for archive in archives:
-        size_mb = archive.stat().st_size / (1024 * 1024)
-        sys.stdout.write(f"Built {archive} ({size_mb:.1f} MiB)\n")
+    size_mb = archive.stat().st_size / (1024 * 1024)
+    sys.stdout.write(f"Built {archive} ({size_mb:.1f} MiB)\n")
     sys.stdout.write(f"Run with: {app_dir / APP_NAME}\n")
     return 0
 

@@ -71,15 +71,13 @@ See the [advanced settings guide](Custom_setting_EN.md).
 
 ### Option 1: download the binary package (recommended)
 
-Download the latest `AALC_*_linux_x86_64.tar.gz` from [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases):
+Download the latest `AALC_*_linux_x86_64.tar.zst` from [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases):
 
 ```bash
-tar -xzf AALC_*_linux_x86_64.tar.gz
+tar --zstd -xf AALC_*_linux_x86_64.tar.zst
 cd AALC
 ./AALC
 ```
-
-The `.tar.gz` archive opens directly in Ark and other archive managers. A smaller `.tar.zst` is also available, but requires `zstd`.
 
 The package bundles Python, Qt and OCR dependencies. The system still needs `gamescope` and `7z`, and KDE Plasma is recommended for gamescope background screenshots. To upgrade, download the new release and replace the program directory; your configuration is preserved.
 

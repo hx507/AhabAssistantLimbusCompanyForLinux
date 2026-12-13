@@ -45,8 +45,7 @@ uv run python scripts/build_linux.py --version V1.6.3-linux.1
 脚本会调用 PyInstaller、复制 `assets`/翻译/README，并生成：
 
 ```text
-dist/AALC_<version>_linux_x86_64.tar.gz
-dist/AALC_<version>_linux_x86_64.tar.zst  # 系统有 zstd 时额外生成
+dist/AALC_<version>_linux_x86_64.tar.zst
 ```
 
 运行打包结果：
@@ -95,4 +94,4 @@ uv run python main_dev.py
 
 ## 7z 依赖
 
-仓库不内置 `7za.exe`，Linux 使用系统 `7z`/`7za`/`7zr`。图片资源同步需要解压 `.7z` 资源包，请确保 `7z` 在 PATH 中。发布包默认提供 `.tar.gz`；如果构建机安装了 `zstd`，还会额外生成体积更小的 `.tar.zst`。
+仓库不内置 `7za.exe`，Linux 使用系统 `7z`/`7za`/`7zr`。图片资源同步需要解压 `.7z` 资源包，请确保 `7z` 在 PATH 中。

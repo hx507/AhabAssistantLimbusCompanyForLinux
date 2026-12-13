@@ -185,9 +185,7 @@ Then run the app and check:
   Linux spec unless the shared one becomes unmaintainable.
 - **`scripts/build_linux.py` is the Linux packager.** It copies `assets`,
   translations, README/LICENSE and the version marker, then writes
-  `dist/AALC_<version>_linux_x86_64.tar.gz` and, when `zstd` is available,
-  `.tar.zst`. Keep `.tar.gz` as the primary asset: Ark and older archive
-  managers do not all open `.tar.zst`.
+  `dist/AALC_<version>_linux_x86_64.tar.zst`.
 - **Release builds run headless.** `pynput` selects its X11 backend at runtime
   and its PyInstaller hook imports the backend while collecting submodules; a
   build without `DISPLAY` silently drops `pynput.keyboard._xorg` unless

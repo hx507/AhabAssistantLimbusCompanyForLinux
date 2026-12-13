@@ -4,7 +4,7 @@ set -euo pipefail
 
 archive="${1:-}"
 if [[ -z "$archive" ]]; then
-    echo "usage: $0 <AALC_*.tar.gz|AALC_*.tar.zst>" >&2
+    echo "usage: $0 <AALC_*.tar.zst>" >&2
     exit 2
 fi
 if [[ ! -f "$archive" ]]; then
@@ -19,11 +19,7 @@ fi
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 
-case "$archive" in
-    *.tar.gz|*.tgz) tar -xzf "$archive" -C "$workdir" ;;
-    *.tar.zst) tar --zstd -xf "$archive" -C "$workdir" ;;
-    *) tar -xf "$archive" -C "$workdir" ;;
-esac
+tar --zstd -xf "$archive" -C "$workdir"
 app_dir="$workdir/AALC"
 log="$workdir/aalc-smoke.log"
 

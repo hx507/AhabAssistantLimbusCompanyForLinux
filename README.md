@@ -74,15 +74,13 @@ Linux 版通过 Steam/Proton 运行游戏，并使用 **gamescope** 的嵌套 X1
 
 ### 方式一：下载二进制包（推荐）
 
-从 [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases) 下载最新的 `AALC_*_linux_x86_64.tar.gz`：
+从 [GitHub Releases](https://github.com/hx507/AhabAssistantLimbusCompanyForLinux/releases) 下载最新的 `AALC_*_linux_x86_64.tar.zst`：
 
 ```bash
-tar -xzf AALC_*_linux_x86_64.tar.gz
+tar --zstd -xf AALC_*_linux_x86_64.tar.zst
 cd AALC
 ./AALC
 ```
-
-`.tar.gz` 可以直接用 Ark 等归档管理器打开；如果希望下载体积更小的 `.tar.zst`，则需要系统安装 `zstd`。
 
 发布包已经包含 Python、Qt 与 OCR 依赖；系统仍需安装 `gamescope`、`7z`，并推荐使用 KDE Plasma 以获得 gamescope 后台截图能力。升级时下载新 release 覆盖程序目录即可，配置文件会保留。
 

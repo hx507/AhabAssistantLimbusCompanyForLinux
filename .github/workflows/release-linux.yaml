@@ -60,10 +60,10 @@ jobs:
         run: |
           uv run python scripts/build_linux.py --version "$RELEASE_TAG"
           cd dist
-          sha256sum ./*.tar.gz ./*.tar.zst > SHA256SUMS.txt
+          sha256sum ./*.tar.zst > SHA256SUMS.txt
 
       - name: Smoke test packaged app
-        run: ./scripts/smoke_test_linux.sh dist/*.tar.gz
+        run: ./scripts/smoke_test_linux.sh dist/*.tar.zst
 
       - name: Prepare release notes
         shell: bash
@@ -81,7 +81,6 @@ jobs:
           prerelease: true
           body_path: ${{ runner.temp }}/release-notes.md
           files: |
-            dist/*.tar.gz
             dist/*.tar.zst
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
