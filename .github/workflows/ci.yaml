@@ -21,7 +21,9 @@ on:
 
 jobs:
   # 先计算符合语义化版本的 CI 预发布版本，再把结果传给复用构建流程。
+  # Linux fork 不发布 Windows 预构建包；fork 上只跑测试，发布走 release-linux.yaml。
   prepare-version:
+    if: github.repository == 'KIYI671/AhabAssistantLimbusCompany'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}

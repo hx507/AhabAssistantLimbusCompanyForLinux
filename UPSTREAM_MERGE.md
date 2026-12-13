@@ -178,6 +178,28 @@ Then run the app and check:
 - **`UPSTREAM_MERGE.md`** is tracked. `AGENTS.md`/`CLAUDE.md` are intentionally
   ignored by `.gitignore`; do not rely on them for repository notes.
 
+## Release packaging
+
+- **`main.spec` is shared with Windows.** Keep Windows-only options
+  (`uac_admin`, `.ico`) behind `sys.platform == "win32"`; do not add a separate
+  Linux spec unless the shared one becomes unmaintainable.
+- **`scripts/build_linux.py` is the Linux packager.** It copies `assets`,
+  translations, README/LICENSE and the version marker, then writes
+  `dist/AALC_<version>_linux_x86_64.tar.zst`.
+- **Linux releases use `V*-linux*` tags** and
+  `.github/workflows/release-linux.yaml`. The workflow runs ruff/pytest, builds
+  on Ubuntu 22.04 (glibc 2.35), and creates a **draft** release with a SHA-256
+  file. The upstream Windows `release.yaml` explicitly ignores these tags.
+- **Fork-only workflow guards** keep Windows/MirrorChyan publishing on the
+  upstream repository. Do not remove `if: github.repository ==
+  'KIYI671/AhabAssistantLimbusCompany'` from `ci.yaml`,
+  `image_resource_publish.yaml`, or `mirrorchyan_release_note.yml`.
+- **Do not bundle system tools** (`gamescope`, `7z`, Steam/Proton, GPU drivers)
+  in the release. Document them in the release notes and build guide instead.
+- **Update both languages** of `README`, `How_to_use`, and the build guide when
+  a user-facing feature changes. Release notes live in
+  `.github/release-notes-linux.md`.
+
 ## Resource images
 
 The app repository and the separate `AALCImageResources` repository can be at

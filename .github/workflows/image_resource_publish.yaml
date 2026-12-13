@@ -18,6 +18,8 @@ env:
 
 jobs:
   build-and-sync:
+    # 图片资源只由上游仓库维护；fork 的 Linux release 不触发同步。
+    if: github.repository == 'KIYI671/AhabAssistantLimbusCompany'
     runs-on: windows-latest
     steps:
       # 检出当前主仓库代码。

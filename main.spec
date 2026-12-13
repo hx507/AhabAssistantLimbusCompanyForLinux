@@ -1,8 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
 from pathlib import Path
 
 import rapidocr
-import sys
+
 sys.modules['FixTk'] = None
 
 block_cipher = None
@@ -44,24 +45,31 @@ a = Analysis(
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
+exe_options = {
+    "name": "AALC",
+    "debug": False,
+    "bootloader_ignore_signals": False,
+    "strip": False,
+    "upx": False,
+    "console": False,
+    "disable_windowed_traceback": False,
+    "argv_emulation": False,
+    "target_arch": None,
+    "codesign_identity": None,
+    "entitlements_file": None,
+}
+if sys.platform == "win32":
+    # UAC manifest and the .ico are Windows-only; Linux builds do not request
+    # elevation and use the default PyInstaller executable icon.
+    exe_options["uac_admin"] = True
+    exe_options["icon"] = "./assets/logo/my_icon_256X256.ico"
+
 exe = EXE(
     pyz,
     a.scripts,
     [],
     exclude_binaries=True,
-    name="AALC",
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=False,
-    console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-    uac_admin=True,
-    icon="./assets/logo/my_icon_256X256.ico",
+    **exe_options,
 )
 coll = COLLECT(
     exe,

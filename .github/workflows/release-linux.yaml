@@ -1,0 +1,83 @@
+name: Release Linux
+
+on:
+  push:
+    tags:
+      - 'V*-linux*'
+      - 'v*-linux*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build (leave empty to use the selected ref)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Setup UV for Python
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            **/uv.lock
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+            libdbus-1-3 zstd p7zip-full
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Run ruff
+        run: uv run python scripts/check_ruff.py
+
+      - name: Run pytest
+        run: uv run pytest -ra
+
+      - name: Build Linux package
+        run: |
+          uv run python scripts/build_linux.py --version "$RELEASE_TAG"
+          cd dist
+          sha256sum ./*.tar.zst > SHA256SUMS.txt
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          sed "s/{{VERSION}}/${RELEASE_TAG}/g" \
+            .github/release-notes-linux.md > "${RUNNER_TEMP}/release-notes.md"
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          draft: true
+          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: |
+            dist/*.tar.zst
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true

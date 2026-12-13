@@ -5,9 +5,15 @@ on:
     tags:
       - V*.*
       - v*.*
+      # Linux fork releases use a -linux suffix and are built by
+      # release-linux.yaml; do not also publish a Windows package for them.
+      - '!V*-linux*'
+      - '!v*-linux*'
 
 jobs:
   build:
+    # 上游仓库继续发布 Windows 包；Linux fork 只发布 release-linux.yaml。
+    if: github.repository == 'KIYI671/AhabAssistantLimbusCompany'
     uses: ./.github/workflows/reusable-build.yml
     with:
       version: ${{ github.ref_name }}
