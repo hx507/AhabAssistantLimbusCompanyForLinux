@@ -75,7 +75,6 @@ jobs:
           name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           draft: true
-          generate_release_notes: true
           body_path: ${{ runner.temp }}/release-notes.md
           files: |
             dist/*.tar.zst
