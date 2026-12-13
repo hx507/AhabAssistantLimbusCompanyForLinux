@@ -213,6 +213,10 @@ def _action_exit_game() -> None:
         count = _terminate_game_processes()
         if count:
             log.info(f"已执行：退出游戏（结束 {count} 个进程）")
+        else:
+            log.info("退出游戏：未找到可结束的游戏进程")
+        if game_process.check_game_alive():
+            log.warning("退出游戏后游戏仍然存活")
         return
 
     if cfg.get_value("simulator", False):

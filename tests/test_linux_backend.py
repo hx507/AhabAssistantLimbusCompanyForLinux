@@ -64,3 +64,40 @@ def test_game_process_matching_excludes_steam_launchers():
             "cmdline": ["steam-runtime-launch-client", "/tmp/LimbusCompany.exe"],
         },
     )
+    # The AALC directory is named AhabAssistantLimbusCompany...; its Python
+    # executable path must not make AALC look like the game.
+    assert not game_process_matches(
+        None,
+        "LimbusCompany.exe",
+        {
+            "name": "python",
+            "cmdline": [
+                "/home/d0048/Desktop/LimbusAutomation/AhabAssistantLimbusCompanyForLinux/.venv/bin/python",
+                "main.py",
+            ],
+        },
+    )
+    # Wine exposes the game as a backslash path, possibly with spaces.
+    assert game_process_matches(
+        None,
+        "LimbusCompany.exe",
+        {
+            "name": "wine64-preloader",
+            "cmdline": ["S:\\steamapps\\common\\Limbus Company\\LimbusCompany.exe"],
+        },
+    )
+
+
+def test_game_process_matching_excludes_current_process() -> None:
+    import os
+
+    from utils.process_utils import game_process_matches
+
+    class CurrentProcess:
+        pid = os.getpid()
+
+    assert not game_process_matches(
+        CurrentProcess(),
+        "LimbusCompany.exe",
+        {"name": "LimbusCompany.exe", "cmdline": ["S:\\LimbusCompany.exe"]},
+    )

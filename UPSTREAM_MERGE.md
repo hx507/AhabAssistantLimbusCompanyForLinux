@@ -167,7 +167,10 @@ Then run the app and check:
   keep Gitee as fallback.
 - **Process matching must use `utils/process_utils.py`.** Do not match any
   command-line argument containing `LimbusCompany.exe`; Steam/Proton launch
-  helpers would be killed as if they were the game.
+  helpers would be killed as if they were the game. Match only the **basename**
+  of `cmdline[0]` and exclude the current PID: the AALC directory name contains
+  `LimbusCompany`, so full-path matching can make AALC terminate itself during
+  the exit-game action and leave the game running.
 - **`app/__init__.py`** has platform-specific input-mode labels. Keep the Linux
   options (`background`, `foreground`).
 - **`scripts/check_ruff.py`** has a legacy allowlist. Add new files only if

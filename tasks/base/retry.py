@@ -100,7 +100,9 @@ def _terminate_game_processes(grace: float = 10.0) -> int:
 
     返回被处理的进程数（0 = 本来就没在跑，属正常情况）。
     """
-    procs = list(_game_processes())
+    # 防御性排除当前 AALC 进程：目录名包含 LimbusCompany 时，旧的
+    # 路径匹配曾把 AALC 自己当成游戏进程并终止。
+    procs = [proc for proc in _game_processes() if proc.pid != os.getpid()]
     if not procs:
         return 0
     for proc in procs:
