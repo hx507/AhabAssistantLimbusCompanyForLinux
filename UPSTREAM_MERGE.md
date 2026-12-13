@@ -72,6 +72,10 @@ Important invariants:
   works while the worker is between input actions. Do not reintroduce bare
   `except:` in task loops: it catches `BaseException` and would swallow the
   stop; use `except Exception:` for OCR/parse recovery.
+- Input humanization is optional (`humanize_input`, default false) and lives in
+  `module/automation/humanize.py`. Keep click offsets inside the target and
+  delays bounded; do not add extra pauses inside tight timed battle/retry
+  sequences without a per-action profile.
 - Named-team selection on Linux must keep the `mouse_scroll_at` wheel path in
   `select_battle_team`. The team list is a small scroll container; XTest swipe
   gestures under gamescope are flaky and can overshoot `编队#N`, while the wheel

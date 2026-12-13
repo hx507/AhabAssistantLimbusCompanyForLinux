@@ -21,6 +21,7 @@ from ..config import cfg
 from ..logger import log
 from ..my_error.my_error import userStopError
 from ..ocr import ocr
+from . import humanize
 from .input_handlers.input import AbstractInput
 from .screenshot import ScreenShot
 
@@ -285,9 +286,19 @@ class Automation(metaclass=SingletonMeta):
         x, y = coordinates
         screenshot = np.array(self.screenshot)
         if offset:
-            x = max(0, min(screenshot.shape[1], x + random.randint(-10, 10)))
-            y = max(0, min(screenshot.shape[0], y + random.randint(-10, 10)))
-        return x, y
+            if humanize.enabled():
+                # 按截图高度缩放到 1080p 基准，保持高分辨率下的安全范围。
+                scale = screenshot.shape[0] / 1080
+                max_offset = humanize.CLICK_OFFSET_PX_1080 * scale
+                dx, dy = humanize.click_offset(max_offset)
+                x += dx
+                y += dy
+            else:
+                x += random.randint(-10, 10)
+                y += random.randint(-10, 10)
+            x = max(0, min(screenshot.shape[1], x))
+            y = max(0, min(screenshot.shape[0], y))
+        return int(round(x)), int(round(y))
 
     def mouse_action_with_pos(
         self,
@@ -328,10 +339,13 @@ class Automation(metaclass=SingletonMeta):
 
         if cfg.mouse_action_interval and interval == 0.5:
             interval = cfg.mouse_action_interval
+        interval = humanize.jitter_interval(interval)
 
         if self.last_click_time == 0:
             self.last_click_time = time.time()
         wait_time = max(0, interval - (time.time() - self.last_click_time))
+        if action == "click":
+            wait_time += humanize.action_delay()
         time.sleep(wait_time)
 
         # 计算传入的位置

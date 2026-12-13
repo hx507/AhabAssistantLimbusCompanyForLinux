@@ -16,6 +16,7 @@ from __future__ import annotations
 import random
 from time import sleep
 
+import module.automation.humanize as humanize
 from module.config import cfg
 from module.game_and_screen import screen
 from module.logger import log
@@ -94,24 +95,28 @@ class LinuxInput(AbstractInput):
     # ---------------------------------------------------------------- mouse
     def mouse_click(self, x, y, times=1, move_back=False) -> bool:
         log.debug(f"点击位置:({x},{y})", stacklevel=2)
+        hover = humanize.hover_delay(0.12)
+        hold = humanize.click_hold(0.03)
+        gap = humanize.click_gap(0.03)
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(x, y))
             # Unity needs one frame of hover before accepting a click on modal buttons.
-            sleep(0.12)
+            sleep(hover)
             for _ in range(max(1, int(times))):
                 self.handle.xtest_button(_BUTTON_LEFT, True)
-                sleep(0.03)
+                sleep(hold)
                 self.handle.xtest_button(_BUTTON_LEFT, False)
-                sleep(0.03)
+                sleep(gap)
         else:
             self.set_active()
             self.handle.send_motion(x, y)
+            sleep(hover)
             for _ in range(max(1, int(times))):
                 self.handle.send_button(x, y, True)
-                sleep(0.03)
+                sleep(hold)
                 self.handle.send_button(x, y, False)
-                sleep(0.03)
+                sleep(gap)
         self.wait_pause()
         return True
 
@@ -186,15 +191,15 @@ class LinuxInput(AbstractInput):
             return
         self.handle.set_input_focus()
         self.handle.xtest_motion(*self._nested_point(x, y))
-        sleep(0.2)
+        sleep(max(0.2, humanize.hover_delay(0.2)))
         self.handle.xtest_button(_BUTTON_LEFT, True)
-        sleep(0.1)
+        sleep(max(0.1, humanize.click_hold(0.1)))
         steps = max(12, int(max(0.2, duration) / 0.02))
         for index in range(1, steps + 1):
             ratio = index / steps
             self.handle.xtest_motion(*self._nested_point(x, y + int(dy * ratio)))
             sleep(0.02)
-        sleep(max(0, hold))
+        sleep(max(0.2, humanize.drag_hold(hold)))
         self.handle.xtest_button(_BUTTON_LEFT, False)
         self.wait_pause()
 
@@ -229,21 +234,24 @@ class LinuxInput(AbstractInput):
         """在指定窗口坐标处滚动滚轮，用于列表/队伍选择等局部滚动区域。"""
         log.debug(f"鼠标在({x},{y})滚动滚轮", stacklevel=2)
         button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
+        hover = humanize.hover_delay(0.12)
+        gap = humanize.scroll_interval(0.03)
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(x, y))
-            sleep(0.12)
+            sleep(hover)
             for _ in range(max(1, abs(int(direction)))):
                 self.handle.xtest_button(button, True)
                 self.handle.xtest_button(button, False)
-                sleep(0.03)
+                sleep(gap)
         else:
             self.set_active()
             self.handle.send_motion(x, y)
+            sleep(hover)
             for _ in range(max(1, abs(int(direction)))):
                 self.handle.send_button(x, y, True, button=button)
                 self.handle.send_button(x, y, False, button=button)
-                sleep(0.03)
+                sleep(gap)
         self.wait_pause()
         return True
 
@@ -252,23 +260,26 @@ class LinuxInput(AbstractInput):
         width = max(1, self.handle.width(True))
         height = max(1, self.handle.height(True))
         center_x, center_y = width // 2, height // 2
+        hover = humanize.hover_delay(0.12)
+        gap = humanize.scroll_interval(0.03)
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_motion(*self._nested_point(center_x, center_y))
-            sleep(0.12)
+            sleep(hover)
             button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
             for _ in range(max(1, abs(int(direction)))):
                 self.handle.xtest_button(button, True)
                 self.handle.xtest_button(button, False)
-                sleep(0.03)
+                sleep(gap)
         else:
             self.set_active()
             self.handle.send_motion(center_x, center_y)
+            sleep(hover)
             button = _BUTTON_WHEEL_UP if direction > 0 else _BUTTON_WHEEL_DOWN
             for _ in range(max(1, abs(int(direction)))):
                 self.handle.send_button(center_x, center_y, True, button=button)
                 self.handle.send_button(center_x, center_y, False, button=button)
-                sleep(0.03)
+                sleep(gap)
         return True
 
     # --------------------------------------------------------------- keyboard
@@ -283,15 +294,16 @@ class LinuxInput(AbstractInput):
         if not keycode:
             log.warning(f"无法映射按键: {key}")
             return False
+        hold = humanize.key_hold(0.02)
         if self._mode() == "nested":
             self.handle.set_input_focus()
             self.handle.xtest_key(keycode, True)
-            sleep(0.02)
+            sleep(hold)
             self.handle.xtest_key(keycode, False)
         else:
             self.set_active()
             self.handle.send_key(keycode, True)
-            sleep(0.02)
+            sleep(hold)
             self.handle.send_key(keycode, False)
         return True
 
@@ -351,9 +363,9 @@ class LinuxInput(AbstractInput):
             if not keycode:
                 continue
             self.handle.send_key(keycode, True, state=1 if shifted else 0)
-            sleep(0.02)
+            sleep(humanize.key_hold(0.02))
             self.handle.send_key(keycode, False, state=1 if shifted else 0)
-            sleep(0.03)
+            sleep(humanize.key_interval(0.03))
 
 
 class Input(LinuxInput):

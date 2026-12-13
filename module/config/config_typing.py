@@ -336,6 +336,12 @@ class ConfigModel(BaseModel):
     mouse_down_duration: float
     """鼠标按下持续时间"""
 
+    humanize_input: bool
+    """是否启用输入随机化（点击偏移与节奏）"""
+
+    humanize_profile: str
+    """输入随机化强度：subtle/normal/cautious"""
+
     use_post_message: bool
     """是否使用PostMessage进行输入"""
 
