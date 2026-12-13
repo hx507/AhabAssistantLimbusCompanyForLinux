@@ -1,7 +1,16 @@
+import sys
+
+import pytest
 from PIL import Image, ImageDraw
 
 from module.game_and_screen.kwin_capture import normalize_capture
-from module.game_and_screen.linux_x11 import keysym_for_key
+
+if sys.platform == "linux":
+    from module.game_and_screen.linux_x11 import keysym_for_key
+else:
+    keysym_for_key = None
+
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="Linux X11 backend")
 
 
 def _center_panel(width: int, height: int) -> Image.Image:
@@ -11,6 +20,7 @@ def _center_panel(width: int, height: int) -> Image.Image:
     return image
 
 
+@linux_only
 def test_keysym_mapping_covers_task_keys():
     for key in ("esc", "enter", "space", "p", "up", "down", "left", "right"):
         assert keysym_for_key(key) is not None
