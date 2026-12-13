@@ -151,6 +151,36 @@ class PageSetWindows(PageCard):
                 "LabelWithSpinBox", "仅在使用异步方法进行鼠标输入时生效，单位为秒，每次鼠标按下都会增加对应的延迟"
             ),
         )
+        self.humanize_input = BaseCheckBox(
+            "humanize_input",
+            None,
+            QT_TRANSLATE_NOOP("BaseCheckBox", "输入随机化"),
+            center=False,
+            tips=QT_TRANSLATE_NOOP(
+                "BaseCheckBox", "随机化点击偏移、鼠标移动路径和输入节奏，降低固定脚本感；默认关闭"
+            ),
+        )
+        self.humanize_profile = LabelWithComboBox(
+            QT_TRANSLATE_NOOP("LabelWithComboBox", "输入随机化强度"),
+            "humanize_profile",
+            {
+                QT_TRANSLATE_NOOP("BaseComboBox", "轻微（推荐）"): "subtle",
+                QT_TRANSLATE_NOOP("BaseComboBox", "中等"): "normal",
+                QT_TRANSLATE_NOOP("BaseComboBox", "谨慎"): "cautious",
+            },
+            tips=QT_TRANSLATE_NOOP(
+                "LabelWithComboBox", "轻微增加的延迟最少；谨慎模式的停顿和偏移更明显"
+            ),
+        )
+        self.humanize_mouse_path = BaseCheckBox(
+            "humanize_mouse_path",
+            None,
+            QT_TRANSLATE_NOOP("BaseCheckBox", "鼠标移动路径"),
+            center=False,
+            tips=QT_TRANSLATE_NOOP(
+                "BaseCheckBox", "使用带弧线的鼠标移动路径；关闭后只保留点击偏移与时间随机化"
+            ),
+        )
         self.use_post_message = LabelWithComboBox(
             QT_TRANSLATE_NOOP("LabelWithComboBox", "使用异步方法进行键鼠输入"),
             "use_post_message",
@@ -166,6 +196,9 @@ class PageSetWindows(PageCard):
         self.vbox_advanced.addWidget(self.screenshot_interval)
         self.vbox_advanced.addWidget(self.mouse_action_interval)
         self.vbox_advanced.addWidget(self.mouse_down_duration)
+        self.vbox_advanced.addWidget(self.humanize_input)
+        self.vbox_advanced.addWidget(self.humanize_profile)
+        self.vbox_advanced.addWidget(self.humanize_mouse_path)
         self.vbox_advanced.addWidget(self.use_post_message)
 
     def retranslateUi(self):
@@ -175,6 +208,9 @@ class PageSetWindows(PageCard):
         self.screenshot_interval.retranslateUi()
         self.mouse_action_interval.retranslateUi()
         self.mouse_down_duration.retranslateUi()
+        self.humanize_input.retranslateUi()
+        self.humanize_profile.retranslateUi()
+        self.humanize_mouse_path.retranslateUi()
         self.use_post_message.retranslateUi()
 
         super().retranslateUi()
