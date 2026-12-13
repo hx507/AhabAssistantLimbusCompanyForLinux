@@ -1,12 +1,14 @@
 # ruff: noqa: E402
+import os
 import platform
 import random
+import shutil
+import subprocess
 import sys
 from datetime import datetime
 from threading import Event
 from time import sleep, time
 
-from playsound3 import playsound
 from PySide6.QtCore import QT_TRANSLATE_NOOP, QMutex, QThread
 
 IS_WINDOWS = sys.platform == "win32"
@@ -212,9 +214,49 @@ def _warn_if_game_monitor_hdr_enabled() -> None:
     acknowledged.wait()
 
 
+def _play_sound(path: str) -> None:
+    """Play an optional sound without making audio a startup dependency.
+
+    ``playsound3`` probes GStreamer while importing.  In a PyInstaller bundle
+    its child process inherits the bundled ``LD_LIBRARY_PATH`` and can fail
+    with status 127, which used to abort the whole application.  Use the
+    system player with a sanitized environment on Linux and keep the import
+    lazy on Windows.
+    """
+    try:
+        if sys.platform.startswith("linux"):
+            player = shutil.which("gst-play-1.0")
+            if not player:
+                log.debug("未找到 gst-play-1.0，跳过提示音")
+                return
+
+            env = os.environ.copy()
+            bundle_dir = getattr(sys, "_MEIPASS", None)
+            if bundle_dir:
+                bundle_real = os.path.realpath(bundle_dir)
+                entries = env.get("LD_LIBRARY_PATH", "").split(os.pathsep)
+                env["LD_LIBRARY_PATH"] = os.pathsep.join(
+                    entry for entry in entries if entry and os.path.realpath(entry) != bundle_real
+                )
+            subprocess.Popen(
+                [player, "--no-interactive", "--quiet", path],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return
+
+        from playsound3 import playsound
+
+        playsound(path, block=False)
+    except Exception:
+        log.warning("播放提示音失败", exc_info=True)
+
+
 def Resonate_with_Ahab():
     random_number = random.randint(1, 4)
-    playsound(f"assets/audio/This_is_all_your_fault_{random_number}.mp3", block=False)
+    _play_sound(f"assets/audio/This_is_all_your_fault_{random_number}.mp3")
 
 
 def _get_game_rendering_scale() -> int | None:
