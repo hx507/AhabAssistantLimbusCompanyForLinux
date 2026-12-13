@@ -54,7 +54,7 @@ mouse_action_interval: 0.5 # 鼠标操作间隔时间
 mouse_down_duration: 0.1 # 鼠标按下持续时间
 humanize_input: False # 随机化点击偏移与输入节奏，降低固定脚本感
 humanize_profile: "subtle" # 随机化强度：subtle/normal/cautious
-humanize_mouse_path: True # 是否使用带弧线的鼠标移动/拖拽路径（humanize_input 开启时生效）
+humanize_mouse_path: True # 是否使用带随机抖动的鼠标移动/拖拽路径（humanize_input 开启时生效）
 use_post_message: False # 是否使用PostMessage进行输入
 
 resonate_with_Ahab: False # 是否播放亚哈语录

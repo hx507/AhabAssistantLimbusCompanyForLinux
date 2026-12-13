@@ -264,9 +264,10 @@ class Humanizer:
         steps: int,
         max_lateral: float,
     ) -> list[tuple[float, float]]:
-        """Straight drag plus a small sine-shaped lateral wobble.
+        """Straight drag plus a mean-reverting random-walk lateral jitter.
 
-        The offset is zero at both endpoints, so the release point is exact.
+        The jitter is tapered to zero at both endpoints, so the release point
+        is exact.
         """
         sx, sy = float(start[0]), float(start[1])
         ex, ey = float(end[0]), float(end[1])
@@ -277,14 +278,35 @@ class Humanizer:
 
         ux, uy = dx / length, dy / length
         px, py = -uy, ux
-        lateral = self._uniform(-max_lateral, max_lateral) if max_lateral > 0 else 0.0
-        points: list[tuple[float, float]] = []
+
+        # Mean-reverting random walk: low-frequency hand drift plus a small
+        # per-step tremor, tapered to zero at both ends. This looks less
+        # synthetic than a single symmetric sine bulge.
+        offsets: list[float] = []
+        drift = 0.0
+        velocity = 0.0
+        edge = 0.12
         for index in range(1, steps + 1):
             u = index / steps
-            offset = math.sin(math.pi * u) * lateral
+            velocity = 0.72 * velocity + self._gauss(0.0, max_lateral * 0.16)
+            drift = 0.88 * drift + velocity
+            taper = min(1.0, u / edge, (1.0 - u) / edge)
+            offset = _clip(drift * taper, -max_lateral, max_lateral) if max_lateral > 0 else 0.0
+            offsets.append(offset)
+        offsets[-1] = 0.0
+
+        points: list[tuple[float, float]] = []
+        for index, offset in enumerate(offsets, start=1):
+            u = index / steps
             points.append((sx + dx * u + px * offset, sy + dy * u + py * offset))
         points[-1] = (ex, ey)
         return points
+
+    def step_delay(self, base: float) -> float:
+        """Small log-normal jitter around a drag step delay."""
+        if base <= 0:
+            return base
+        return _clip(base * math.exp(self._gauss(0.0, 0.10)), base * 0.85, base * 1.15)
 
 
 humanizer = Humanizer()
@@ -357,3 +379,7 @@ def drag_points(
     if not enabled():
         return [(float(end[0]), float(end[1]))]
     return humanizer.drag_points(start, end, steps, max_lateral)
+
+
+def step_delay(base: float) -> float:
+    return humanizer.step_delay(base) if enabled() else base

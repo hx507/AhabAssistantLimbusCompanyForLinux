@@ -80,6 +80,20 @@ def test_drag_points_have_a_small_wobble_and_exact_endpoint() -> None:
     assert 0.1 < max_deviation <= 2.0 + 1e-6
 
 
+def test_drag_paths_are_randomized() -> None:
+    start = (100.0, 100.0)
+    end = (100.0, 500.0)
+    first = Humanizer("normal", rng=random.Random(1)).drag_points(start, end, 20, 2.0)
+    second = Humanizer("normal", rng=random.Random(2)).drag_points(start, end, 20, 2.0)
+    assert first != second
+
+
+def test_drag_step_delay_is_bounded() -> None:
+    humanizer = _humanizer()
+    for _ in range(200):
+        assert 0.02 * 0.85 <= humanizer.step_delay(0.02) <= 0.02 * 1.15
+
+
 def test_drag_lateral_follows_profile() -> None:
     assert 0 < _humanizer("subtle").drag_lateral(1.0) <= 2.5
     assert 0 < _humanizer("normal").drag_lateral(2.0) <= 5.0

@@ -205,7 +205,7 @@ class LinuxInput(AbstractInput):
             step_delay = max(0.01, drag_time / steps)
             for px, py in points:
                 self._move_pressed(int(round(px)), int(round(py)))
-                sleep(step_delay)
+                sleep(humanize.step_delay(step_delay))
         else:
             self._drag_to(x, y, dx, dy, drag_time)
         sleep(0.5)
@@ -238,7 +238,7 @@ class LinuxInput(AbstractInput):
                 self.handle.xtest_motion(
                     *self._nested_point(int(round(px)), int(round(py)))
                 )
-                sleep(0.02)
+                sleep(humanize.step_delay(0.02))
         else:
             for index in range(1, steps + 1):
                 ratio = index / steps

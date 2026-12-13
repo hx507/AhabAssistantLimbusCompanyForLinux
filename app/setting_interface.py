@@ -530,7 +530,7 @@ class SettingInterface(QWidget):
             QT_TRANSLATE_NOOP("SwitchSettingCard", "鼠标移动路径"),
             QT_TRANSLATE_NOOP(
                 "SwitchSettingCard",
-                "使用带弧线的鼠标移动与拖拽路径；关闭后只保留位置偏移与时间随机化",
+                "使用带轻微随机抖动的鼠标移动与拖拽路径；关闭后只保留位置偏移与时间随机化",
             ),
             config_name="humanize_mouse_path",
             parent=self.experimental_group,
