@@ -353,14 +353,18 @@ class Automation(metaclass=SingletonMeta):
             and getattr(self.input_handler, "supports_mouse_path", False)
         ):
             start = getattr(self.input_handler, "_last_pointer", None)
-            if start is not None:
+            if start is None:
+                # 首次点击没有已知指针位置；从窗口边缘随机一点开始，避免瞬移。
+                width = getattr(self.screenshot, "width", 1920) or 1920
                 height = getattr(self.screenshot, "height", 1080) or 1080
-                target_size = humanize.TARGET_SIZE_PX_1080 * (height / 1080)
-                move_duration = humanize.move_duration(
-                    math.hypot(x - start[0], y - start[1]), target_size
-                )
-                if move_duration > 0:
-                    move_points, move_step = humanize.move_path(start, (x, y), move_duration)
+                start = humanize.edge_point(width, height)
+            height = getattr(self.screenshot, "height", 1080) or 1080
+            target_size = humanize.TARGET_SIZE_PX_1080 * (height / 1080)
+            move_duration = humanize.move_duration(
+                math.hypot(x - start[0], y - start[1]), target_size
+            )
+            if move_duration > 0:
+                move_points, move_step = humanize.move_path(start, (x, y), move_duration)
 
         if self.last_click_time == 0:
             self.last_click_time = time.time()

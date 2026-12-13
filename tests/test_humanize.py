@@ -32,6 +32,18 @@ def test_timing_ranges_follow_the_profile() -> None:
         assert 0.025 <= humanizer.scroll_interval() <= 0.130
 
 
+def test_edge_point_is_inside_and_on_an_edge() -> None:
+    humanizer = _humanizer()
+    width, height = 1920.0, 1080.0
+    margin = max(1.0, min(width, height) * 0.02)
+    for _ in range(200):
+        x, y = humanizer.edge_point(width, height)
+        assert 0 <= x <= width and 0 <= y <= height
+        on_vertical = abs(x - margin) < 1e-6 or abs(x - (width - margin)) < 1e-6
+        on_horizontal = abs(y - margin) < 1e-6 or abs(y - (height - margin)) < 1e-6
+        assert on_vertical or on_horizontal
+
+
 def test_move_duration_is_bounded() -> None:
     humanizer = _humanizer()
     for distance in (2, 50, 200, 1000, 4000):

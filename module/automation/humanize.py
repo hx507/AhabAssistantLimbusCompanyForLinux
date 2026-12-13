@@ -194,6 +194,21 @@ class Humanizer:
     def scroll_interval(self) -> float:
         return self._lognormal(*self.profile["scroll_interval"])
 
+    def edge_point(self, width: float, height: float) -> tuple[float, float]:
+        """Return a random point just inside one of the four window edges."""
+        width = max(2.0, float(width))
+        height = max(2.0, float(height))
+        margin = max(1.0, min(width, height) * 0.02)
+        margin = min(margin, (min(width, height) - 1.0) / 2.0)
+        side = self._random()
+        if side < 0.25:
+            return self._uniform(margin, width - margin), margin
+        if side < 0.50:
+            return self._uniform(margin, width - margin), height - margin
+        if side < 0.75:
+            return margin, self._uniform(margin, height - margin)
+        return width - margin, self._uniform(margin, height - margin)
+
     def move_duration(self, distance: float, target_size: float) -> float:
         """Fitts's-law movement time with a small right-skewed jitter."""
         if distance <= 1:
@@ -276,6 +291,10 @@ def drag_hold(default: float) -> float:
 
 def scroll_interval(default: float) -> float:
     return humanizer.scroll_interval() if enabled() else default
+
+
+def edge_point(width: float, height: float) -> tuple[float, float]:
+    return humanizer.edge_point(width, height) if enabled() else (0.0, 0.0)
 
 
 def move_duration(distance: float, target_size: float) -> float:
