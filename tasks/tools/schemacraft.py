@@ -140,15 +140,16 @@ class SchemacraftFrame:
         return np.mean(tab > 190) > 0.04
 
     def team_limit_cards(self):
-        """Return card centers in the team-limit removal grid (3 columns x 2 rows)."""
+        """Return card centers detected in the team-limit removal dialog."""
+        left, top, right, bottom = (coord // 2 for coord in (700, 300, 1900, 1120))
+        mask = (self.gray[top:bottom, left:right] > 50).astype(np.uint8)
+        count, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
         centers = []
-        for y in (573, 909):
-            for x in (996, 1280, 1566):
-                cx, cy = x // 2, y // 2
-                patch = self.gray[max(0, cy - 50) : cy + 50, max(0, cx - 35) : cx + 35]
-                if patch.size and np.mean(patch > 50) > 0.10:
-                    centers.append((x, y))
-        return centers
+        for x, y, w, h, area in stats[1:]:
+            if area < 2500 or not (85 <= w <= 150) or not (60 <= h <= 170):
+                continue
+            centers.append((round(2 * (left + x + w / 2)), round(2 * (top + y + h / 2))))
+        return sorted(centers, key=lambda point: (point[1] // 250, point[0]))
 
     def team_limit_remove_count(self):
         text = self.read_text((900, 120, 1700, 240))
@@ -536,7 +537,10 @@ class SchemacraftRun(QThread):
                 self.team_limit_needed = frame.team_limit_remove_count() or 2
             cards = frame.team_limit_cards()
             for card in cards:
-                if card in self.team_limit_picked:
+                if any(
+                    abs(card[0] - picked[0]) <= 60 and abs(card[1] - picked[1]) <= 60
+                    for picked in self.team_limit_picked
+                ):
                     continue
                 if len(self.team_limit_picked) >= self.team_limit_needed:
                     break
