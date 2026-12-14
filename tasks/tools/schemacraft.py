@@ -102,8 +102,25 @@ class SchemacraftFrame:
         red, green, blue = self.color[top:bottom, left:right].astype(np.int16).transpose(2, 0, 1)
         return np.mean((blue > 125) & (blue - red > 50) & (blue - green > 45))
 
-    def bottom_right_button_ready(self, box=(2110, 1240, 2450, 1360)):
-        return self.blue_fraction(box) > 0.35
+    def blue_button_center(self, box=(1960, 1040, 2520, 1400)):
+        left, top, right, bottom = (coord // 2 for coord in box)
+        red, green, blue = self.color[top:bottom, left:right].astype(np.int16).transpose(2, 0, 1)
+        mask = ((blue > 125) & (blue - red > 50) & (blue - green > 45)).astype(np.uint8)
+        count, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+        candidates = [
+            (int(area), int(x), int(y), int(w), int(h))
+            for x, y, w, h, area in stats[1:]
+            if area >= 1500 and w >= 80 and h >= 20 and w > h * 1.5
+        ]
+        if not candidates:
+            return None
+        _, x, y, w, h = max(candidates)
+        return (round(2 * (left + x + w / 2)), round(2 * (top + y + h / 2)))
+
+    def bottom_right_button_ready(self, box=None):
+        if box is not None:
+            return self.blue_fraction(box) > 0.35
+        return self.blue_fraction((2110, 1240, 2450, 1360)) > 0.35 or self.blue_button_center() is not None
 
     def bright_fraction(self, name):
         left, top, right, bottom = (coord // 2 for coord in self.box(name))
@@ -225,6 +242,7 @@ class SchemacraftRun(QThread):
         self.ego_sliver_tab: tuple[int, int] | None = None
         self.team_limit_picked: set[tuple[int, int]] = set()
         self.team_limit_needed: int | None = None
+        self.respite_picked = False
         self.schema = None
         self.route = FloorMap()
         self.regular_wins = 0
@@ -371,6 +389,9 @@ class SchemacraftRun(QThread):
                             "招募新的人格",
                             "选取人格碎片",
                             "选取 E.G.O.",
+                            "选择额外投掷次数",
+                            "确认休整奖励",
+                            "确认未领取奖励提示",
                             "前往相邻的新节点",
                             "沿最短路回到已通关节点",
                             "确认移动到已通关节点",
@@ -453,6 +474,8 @@ class SchemacraftRun(QThread):
         if not team_limit and (self.team_limit_picked or self.team_limit_needed is not None):
             self.team_limit_picked.clear()
             self.team_limit_needed = None
+        if self.respite_picked and not frame.find("respite_title_assets"):
+            self.respite_picked = False
         if position := (
             frame.find("tutorial_back_assets", threshold=0.93)
             or frame.find("tutorial_back_mobile_assets", threshold=0.93)
@@ -608,11 +631,22 @@ class SchemacraftRun(QThread):
             self.reset_map_roll()
             if self.node_timing is not None:
                 self.node_timing.kind = "休整"
-            if frame.bottom_right_button_ready():
+            if search(
+                r"未领取|unclaimed",
+                frame.read_text((900, 450, 1750, 580)),
+                flags=IGNORECASE,
+            ):
                 if self.node_timing is not None:
                     self.node_timing.outcome = "完成"
-                return "确认休整奖励", SCHEMA_CONFIRM
-            return "选择额外投掷次数", (1598, 538)
+                return "确认未领取奖励提示", (1480, 916)
+            if not self.respite_picked:
+                self.respite_picked = True
+                return "选择额外投掷次数", (2134, 538)
+            if position := frame.blue_button_center():
+                if self.node_timing is not None:
+                    self.node_timing.outcome = "完成"
+                return "确认休整奖励", position
+            return "选择额外投掷次数", (2134, 538)
         if position := frame.find("to_battle_assets", threshold=0.78):
             if frame.blue_fraction(frame.box("to_battle_assets")) > 0.15:
                 self.waiting_for_battle = True
