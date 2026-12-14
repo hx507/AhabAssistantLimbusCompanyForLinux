@@ -687,9 +687,9 @@ class SchemacraftRun(QThread):
             return "打开图式构筑", position
         if position := frame.find("home/drive_assets") or frame.find("drive_assets"):
             return "打开 Drive", position
-        if not self.waiting_for_battle and self.looks_like_pass_screen(frame):
+        if self.looks_like_pass_screen(frame):
             return self.handle_pass_screen(frame)
-        if not self.waiting_for_battle and self.is_defeat_retry(frame):
+        if self.is_defeat_retry(frame):
             return self.leave_defeat()
         if not self.waiting_for_battle and (self.route.target is not None or frame.schema_number() is not None):
             button = frame.text_positions((2070, 1200, 2450, 1350))
@@ -707,6 +707,7 @@ class SchemacraftRun(QThread):
         return bool(search(r"经验\s*上限|每周经验|周经验|weekly", text, flags=IGNORECASE))
 
     def handle_pass_screen(self, frame):
+        self.waiting_for_battle = False
         self.log_node(interrupted=True)
         if not self.checked_lobby_limit:
             status = self.weekly_limit_status(frame, LOBBY_LIMIT_BOXES)
