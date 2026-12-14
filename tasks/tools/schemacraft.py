@@ -140,16 +140,29 @@ class SchemacraftFrame:
         return np.mean(tab > 190) > 0.04
 
     def team_limit_cards(self):
-        """Return card centers detected in the team-limit removal dialog."""
-        left, top, right, bottom = (coord // 2 for coord in (700, 300, 1900, 1120))
-        mask = (self.gray[top:bottom, left:right] > 50).astype(np.uint8)
-        count, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+        """Return card centers in the team-limit removal dialog."""
+        left, top, right, bottom = (coord // 2 for coord in (850, 420, 1720, 1080))
+        bright = self.gray[top:bottom, left:right] > 45
+        active = bright.mean(axis=0) > 0.10
+        columns = []
+        start = None
+        for index, value in enumerate(active):
+            if value and start is None:
+                start = index
+            if not value and start is not None:
+                if index - start >= 60:
+                    columns.append((left + start + (index - start) / 2) * 2)
+                start = None
+        if start is not None and len(active) - start >= 60:
+            columns.append((left + start + (len(active) - start) / 2) * 2)
         centers = []
-        for x, y, w, h, area in stats[1:]:
-            if area < 2500 or not (85 <= w <= 150) or not (60 <= h <= 170):
-                continue
-            centers.append((round(2 * (left + x + w / 2)), round(2 * (top + y + h / 2))))
-        return sorted(centers, key=lambda point: (point[1] // 250, point[0]))
+        for y in (586, 925):
+            for x in columns:
+                cx, cy = round(x) // 2, y // 2
+                patch = self.gray[cy - 50 : cy + 50, max(0, cx - 32) : cx + 32]
+                if patch.size and np.mean(patch > 45) > 0.08:
+                    centers.append((round(x), y))
+        return centers
 
     def team_limit_remove_count(self):
         text = self.read_text((900, 120, 1700, 240))
