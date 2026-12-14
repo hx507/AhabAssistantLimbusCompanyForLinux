@@ -113,6 +113,12 @@ class SchemacraftFrame:
         tab = self.color[top:bottom, left:right].astype(np.int16)
         return np.mean(tab[:, :, 2] - tab[:, :, 0]) > 9
 
+    def selected_reward_tab(self, box):
+        """Reward-card tabs mark the active option with a bright pill, not blue."""
+        left, top, right, bottom = (coord // 2 for coord in box)
+        tab = cv2.cvtColor(self.color[top:bottom, left:right], cv2.COLOR_RGB2GRAY)
+        return np.mean(tab > 190) > 0.04
+
     def read_ocr(self, box):
         left, top, right, bottom = (coord // 2 for coord in box)
         crop = Image.fromarray(self.color[top:bottom, left:right])
@@ -539,17 +545,16 @@ class SchemacraftRun(QThread):
                 # 取消弹窗后替换选项仍然选中，将同一张卡改为碎片后再确认。
                 if self.ego_sliver_tab is None:
                     for text, (x, y) in frame.text_positions((1470, 340, 2350, 413)):
-                        if (
-                            search(r"sliver|碎片", text, flags=IGNORECASE)
-                            and frame.blue_fraction((x - 145, 405, x + 45, 427)) > 0.15
-                            and frame.selected_tab((x - 194, y - 13, x - 98, y + 13))
+                        if search(r"sliver|碎片", text, flags=IGNORECASE) and (
+                            frame.selected_reward_tab((x - 194, y - 13, x - 98, y + 13))
+                            or frame.selected_reward_tab((x - 48, y - 13, x + 48, y + 13))
                         ):
                             self.ego_sliver_tab = (x, y)
                             break
                 if self.ego_sliver_tab is None:
                     return None
                 x, y = self.ego_sliver_tab
-                if not frame.selected_tab((x - 48, y - 13, x + 48, y + 13)):
+                if not frame.selected_reward_tab((x - 48, y - 13, x + 48, y + 13)):
                     return "改领 E.G.O. 碎片", self.ego_sliver_tab
                 self.keep_existing_ego = False
                 self.ego_sliver_tab = None
@@ -868,7 +873,7 @@ class SchemacraftRun(QThread):
                     for missed_label, missed_x in self.missed_reward_picks
                 ):
                     continue
-                if label == "选取人格碎片" and not frame.selected_tab((x - 54, y - 13, x + 54, y + 13)):
+                if label == "选取人格碎片" and not frame.selected_reward_tab((x - 54, y - 13, x + 54, y + 13)):
                     return "切换到碎片奖励", (x, y)
                 self.pending_reward = RewardChoice(label, position, category, count, monotonic() + 8)
                 return label, position
