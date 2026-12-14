@@ -88,9 +88,10 @@ Branch:
     `tests/test_theme_pack_catalog.py`
 - Checks: ruff passed; 14 catalog tests passed.
 - PR opened: <https://github.com/KIYI671/AhabAssistantLimbusCompany/pull/1082>
-- PR status as of 2026-12-12: open, 1 commit, 4 files. The CI run is
-  `action_required` because GitHub is waiting for a maintainer to approve the
-  first-time contributor workflow; no code change is needed for that.
+- PR status as of 2026-12-14: merged upstream in commit `175dc59`
+  (`Merge pull request #1082 from hx507/feat/spring-cultivation-bokgak`).
+  The theme-pack cover swap and shared-keyword tests are now part of
+  `upstream/main`.
 
 Review link:
 

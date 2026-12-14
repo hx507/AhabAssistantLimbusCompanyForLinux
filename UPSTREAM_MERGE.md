@@ -201,8 +201,9 @@ Then run the app and check:
   not.
 - **Linux releases use `V*-linux*` tags** and
   `.github/workflows/release-linux.yaml`. The workflow runs ruff/pytest, builds
-  on Ubuntu 22.04 (glibc 2.35), and creates a **draft** release with a SHA-256
-  file. The upstream Windows `release.yaml` explicitly ignores these tags.
+  on Ubuntu 22.04 (glibc 2.35), smoke-tests the archive, removes obsolete
+  assets, and publishes the latest full release with a SHA-256 file. The
+  upstream Windows `release.yaml` explicitly ignores these tags.
 - **Fork-only workflow guards** keep Windows/MirrorChyan publishing on the
   upstream repository. Do not remove `if: github.repository ==
   'KIYI671/AhabAssistantLimbusCompany'` from `ci.yaml`,
