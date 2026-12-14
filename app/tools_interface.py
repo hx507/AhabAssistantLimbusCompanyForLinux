@@ -128,6 +128,34 @@ class ToolsInterface(ScrollArea):
         if isinstance(tool.w, QThread):
             tool.w.start()
 
+    def start_tool_from_cli(self, tool_name: str) -> bool:
+        cards = {
+            "battle": self.auto_battle_card,
+            "production": self.auto_production_card,
+            "schemacraft": self.schemacraft_card,
+            "screenshot": self.get_screenshot_card,
+        }
+        card = cards.get(tool_name)
+        if card is None:
+            return False
+        self._tool_start(tool_name, card)
+        tool = self.tools.get(tool_name)
+        if tool is None or tool.initialized is not True:
+            return False
+        if tool_name == "schemacraft":
+            if self.schemacraft_running():
+                tool.w.activateWindow()
+                tool.w.raise_()
+                return True
+            if tool.w.can_start is not None and not tool.w.can_start():
+                tool.w.status.setText("请先停止主任务并关闭其他小工具。")
+                return False
+            tool.w.toggle_run()
+            tool.w.activateWindow()
+            tool.w.raise_()
+            return tool.w.worker is not None
+        return True
+
     def schemacraft_running(self) -> bool:
         tool = self.tools.get("schemacraft")
         return tool is not None and tool.w is not None and tool.w.is_running()

@@ -338,15 +338,19 @@ python main.py <command_name> command_args extra_args
 
 目前支持的指令：
 
-- `start [--exit [int]]`
+- - `start [--exit [int]]`
   - `start`：AALC 启动后自动运行任务，需要提前在界面中设置任务内容。
   - `--exit` 可选参数，附带一个整数：
     - `[int]` 对应长草界面 `combobox` 的索引；不填写时默认为 `5`（退出 AALC）。
+- `--tool schemacraft`
+  - 启动后直接打开图式构筑小工具并自动开始运行，无需手动点击界面。
+  - 该模式会跳过公告、软件更新检查与图片资源同步。
 
 示例：
 
 ```bash
 uv run main.py start --exit 6
+uv run main.py --tool schemacraft
 ```
 
 在当前版本中，任务结束后会退出 AALC 与游戏。

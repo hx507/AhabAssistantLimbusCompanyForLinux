@@ -344,11 +344,15 @@ Currently supported commands:
   - `start`: AALC runs tasks automatically after startup; configure tasks in the GUI first.
   - `--exit` Optional integer:
     - `[int]` Index of the One-Click Grass `combobox`; defaults to `5` (exit AALC).
+- `--tool schemacraft`
+  - Opens the Schemacraft tool and starts it automatically without clicking through the UI.
+  - Skips announcements, software update checks, and image resource synchronization.
 
 Example:
 
 ```bash
 uv run main.py start --exit 6
+uv run main.py --tool schemacraft
 ```
 
 In the current version, this exits both AALC and the game after completion.

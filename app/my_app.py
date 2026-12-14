@@ -39,6 +39,7 @@ from qframelesswindow.titlebar.title_bar_buttons import TitleBarButtonState
 from app import AnnouncementStatus, mediator
 from app.announcement_board import AnnouncementBoard, AnnouncementThread
 from app.card.messagebox_custom import MessageBoxConfirm, MessageBoxWarning
+from app.cli_args import SUPPORTED_CLI_TOOLS, requested_tool
 from app.custom_pivot import FullWidthPivot
 from app.farming_interface import FarmingInterface
 from app.language_manager import LanguageManager
@@ -279,7 +280,8 @@ class MainWindow(FramelessWindow):
         继续执行启动链路。
         """
 
-        self.show_announcement_board()
+        if requested_tool(argv) not in SUPPORTED_CLI_TOOLS:
+            self.show_announcement_board()
         self.command_start(argv)
 
     def _has_running_script(self) -> bool:
@@ -351,6 +353,10 @@ class MainWindow(FramelessWindow):
         """通过命令行参数控制程序启动行为"""
         # 初始化控制符
         log.debug(f"接收到命令行参数: {argv}")
+        tool_name = requested_tool(argv)
+        if tool_name is not None:
+            self._start_cli_tool(tool_name)
+            return
         if self._is_start_command(argv) and (self._has_running_script() or self._scheduled_start_pending):
             self._pending_start_commands.append(list(argv))
             self._set_completion_actions_suspended(True)
@@ -440,6 +446,17 @@ class MainWindow(FramelessWindow):
             self._scheduled_start_pending = True
             self._scheduled_start_command = list(argv)
             QTimer.singleShot(3000, self._emit_scheduled_start)
+
+    def _start_cli_tool(self, tool_name: str) -> None:
+        if tool_name not in SUPPORTED_CLI_TOOLS:
+            log.error(f"命令行参数 --tool 不支持的工具: {tool_name}")
+            return
+        if self._has_running_script():
+            log.error("当前有主任务正在运行，无法通过命令行启动工具")
+            return
+        log.info(f"开始通过命令行参数启动工具: {tool_name}")
+        if not self.tools_interface.start_tool_from_cli(tool_name):
+            log.error(f"命令行工具启动失败: {tool_name}")
 
     @staticmethod
     def _is_start_command(argv: list[str]) -> bool:

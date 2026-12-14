@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QLabel
 from qfluentwidgets import InfoBarPosition, isDarkTheme
 
 from app.card.messagebox_custom import BaseInfoBar, MessageBoxConfirm
+from app.cli_args import SUPPORTED_CLI_TOOLS, requested_tool
 from app.common.theme import qss_color, theme_palette
 from module.config import cfg
 from module.logger import log
@@ -73,6 +74,10 @@ class ResourceSyncCoordinator(QObject):
 
     def start_startup_check(self) -> None:
         """触发启动阶段的资源同步门禁检查。"""
+        if requested_tool(self._startup_argv) in SUPPORTED_CLI_TOOLS:
+            log.info("检测到命令行工具启动参数，跳过软件更新检查与图片资源同步")
+            self._continue_startup_sequence_once()
+            return
         # 对外暴露的启动入口
         self._start_resource_sync_gate_check(trigger="startup")
 
