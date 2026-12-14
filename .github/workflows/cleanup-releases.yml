@@ -1,0 +1,22 @@
+name: Cleanup Releases
+
+on:
+  push:
+    tags:
+      - 'cleanup-releases-*'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete obsolete Linux releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for tag in V1.6.3-linux.3 V1.6.3-linux.4 V1.6.3-linux.5; do
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          done
