@@ -883,7 +883,7 @@ class SchemacraftTool(QWidget):
         self.closing = False
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowTitle("图式构筑")
-        self.status = QLabel("击败第一层首领后结算并自动重开。前台模式需保持游戏在前台。")
+        self.status = QLabel("击败第一层首领后结算并自动重开。前台模式需保持游戏在前台；后台模式无需切换焦点。")
         self.status.setWordWrap(True)
         self.button = QPushButton("开始")
         self.button.clicked.connect(self.toggle_run)
