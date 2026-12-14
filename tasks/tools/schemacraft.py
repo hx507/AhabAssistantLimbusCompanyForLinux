@@ -545,7 +545,7 @@ class SchemacraftRun(QThread):
                 # 取消弹窗后替换选项仍然选中，将同一张卡改为碎片后再确认。
                 if self.ego_sliver_tab is None:
                     for text, (x, y) in frame.text_positions((1470, 340, 2350, 413)):
-                        if search(r"sliver|碎片", text, flags=IGNORECASE) and (
+                        if search(r"sliver|碎片|残片", text, flags=IGNORECASE) and (
                             frame.selected_reward_tab((x - 194, y - 13, x - 98, y + 13))
                             or frame.selected_reward_tab((x - 48, y - 13, x + 48, y + 13))
                         ):
