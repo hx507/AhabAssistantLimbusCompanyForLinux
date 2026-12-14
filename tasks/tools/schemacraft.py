@@ -35,6 +35,8 @@ ROLL_DICE = (2138, 1086)
 SCAN_MAP = (1200, 740)
 SCAN_MAP_UP = (1200, 741)
 CLEAR_MAP_HOVER = (1920, 70)  # 顶栏空白，避开地图节点和右侧功能按钮。
+LOBBY_LIMIT_BOXES = ((1950, 190, 2380, 250), (1880, 160, 2420, 290))
+RESULT_LIMIT_BOXES = ((1250, 120, 1750, 220), (1280, 100, 1720, 190))
 
 
 def image_edges(image):
@@ -505,38 +507,15 @@ class SchemacraftRun(QThread):
                 self.round_exp = int(exp[1])
                 self.completed_rounds += 1
                 self.empty_runs = 0 if self.round_exp else self.empty_runs + 1
-                self.weekly_limit_reached = self.at_weekly_limit(frame, (1307, 137, 1601, 177))
+                status = self.weekly_limit_status(frame, RESULT_LIMIT_BOXES)
+                if status is not None:
+                    self.weekly_limit_reached = status == "reached"
             return f"本局获得 {self.round_exp} 点通行证经验", RESULT_CONFIRM
         if frame.find("forfeit_schemacraft_dialog_assets"):
             self.settlement_confirmed = True
             return "确认按当前进度结算", (1480, 916)
         if frame.find("schemacraft_pass_assets"):
-            self.log_node(interrupted=True)
-            if not self.checked_lobby_limit:
-                self.checked_lobby_limit = True
-                self.weekly_limit_reached = self.weekly_limit_reached or self.at_weekly_limit(
-                    frame, (1930, 206, 2331, 256)
-                )
-            if self.weekly_limit_reached:
-                return "本周图式构筑通行证经验已达上限", None
-            if self.empty_runs >= 2:
-                return "连续两局未获得通行证经验，已停止", None
-            self.schema = None
-            self.route = FloorMap()
-            self.node_number = 0
-            self.map_since = None
-            self.regular_wins = 0
-            self.reward_counted = False
-            self.boss_encounter = False
-            self.entering_encounter = False
-            self.settle_at_map = False
-            self.settlement_confirmed = False
-            self.round_exp = None
-            self.reset_map_roll()
-            self.entering_event = False
-            self.event_confirm = None
-            self.reset_reward_choices()
-            return "进入图式构筑或开始下一局", (2173, 1216)
+            return self.handle_pass_screen(frame)
         if self.settlement_confirmed:
             return None
         if frame.find("forfeit_schemacraft_assets"):
@@ -691,6 +670,8 @@ class SchemacraftRun(QThread):
             return "打开图式构筑", position
         if position := frame.find("home/drive_assets") or frame.find("drive_assets"):
             return "打开 Drive", position
+        if not self.waiting_for_battle and self.looks_like_pass_screen(frame):
+            return self.handle_pass_screen(frame)
         if not self.waiting_for_battle and self.is_defeat_retry(frame):
             return self.leave_defeat()
         if not self.waiting_for_battle and (self.route.target is not None or frame.schema_number() is not None):
@@ -703,6 +684,42 @@ class SchemacraftRun(QThread):
             if search(r"\benter (representation|event)\b|进入\s*(表象|事件)", label, flags=IGNORECASE):
                 return self.enter_node(frame, button[0][1])
         return None
+
+    def looks_like_pass_screen(self, frame):
+        text = frame.read_text((1880, 160, 2420, 290))
+        return bool(search(r"经验\s*上限|每周经验|周经验|weekly", text, flags=IGNORECASE))
+
+    def handle_pass_screen(self, frame):
+        self.log_node(interrupted=True)
+        if not self.checked_lobby_limit:
+            status = self.weekly_limit_status(frame, LOBBY_LIMIT_BOXES)
+            if status == "reached":
+                self.weekly_limit_reached = True
+                self.checked_lobby_limit = True
+            elif status == "below":
+                self.checked_lobby_limit = True
+            else:
+                return None
+        if self.weekly_limit_reached:
+            return "本周图式构筑通行证经验已达上限", None
+        if self.empty_runs >= 2:
+            return "连续两局未获得通行证经验，已停止", None
+        self.schema = None
+        self.route = FloorMap()
+        self.node_number = 0
+        self.map_since = None
+        self.regular_wins = 0
+        self.reward_counted = False
+        self.boss_encounter = False
+        self.entering_encounter = False
+        self.settle_at_map = False
+        self.settlement_confirmed = False
+        self.round_exp = None
+        self.reset_map_roll()
+        self.entering_event = False
+        self.event_confirm = None
+        self.reset_reward_choices()
+        return "进入图式构筑或开始下一局", (2173, 1216)
 
     def is_defeat_retry(self, frame):
         # Chinese UI has no localized change_team_and_retry template yet.
@@ -898,9 +915,30 @@ class SchemacraftRun(QThread):
             log.info(f"图式构筑：第 {self.schema or '?'} 层已赢 {self.regular_wins} 场普通战")
 
     @staticmethod
-    def at_weekly_limit(frame, box):
-        total = search(r"(\d+)\s*/\s*(\d+)", frame.read_text(box))
-        return total is not None and int(total[2]) > 0 and int(total[1]) == int(total[2])
+    def parse_weekly_limit(text):
+        compact = text.replace(" ", "").replace(",", "").replace("，", "")
+        for slash in ("／", "∕", "⁄", "|", "｜"):
+            compact = compact.replace(slash, "/")
+        pairs = findall(r"(\d+)/(\d+)", compact)
+        if len(pairs) != 1:
+            return None
+        current, total = int(pairs[0][0]), int(pairs[0][1])
+        if total <= 0 or current > total:
+            return None
+        return current, total
+
+    def weekly_limit_status(self, frame, boxes):
+        pairs = set()
+        for box in boxes:
+            pair = self.parse_weekly_limit(frame.read_text(box))
+            if pair is not None:
+                pairs.add(pair)
+        if not pairs:
+            return None
+        statuses = {current >= total for current, total in pairs}
+        if len(statuses) != 1:
+            return None
+        return "reached" if statuses.pop() else "below"
 
     def reset_reward_choices(self):
         self.reward_picks.clear()
