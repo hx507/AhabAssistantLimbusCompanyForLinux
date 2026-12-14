@@ -519,12 +519,7 @@ class SchemacraftRun(QThread):
         if frame.find("forfeit_schemacraft_assets"):
             return "结束本局并结算经验", (1280, 780)
         if frame.find("change_team_and_retry_assets"):
-            self.end_node_battle("失败")
-            self.waiting_for_battle = False
-            self.entering_encounter = False
-            self.settle_at_map = True
-            # 点击地图格之间的空白，关闭战败后的遭遇面板。
-            return "战斗失利，返回地图结算本局", (1115, 556)
+            return self.leave_defeat()
         if frame.find("replace_ego_assets"):
             # 不同版本的取消按钮高度不同，只识别弹窗左侧的按钮。
             for text, position in frame.text_positions((960, 1000, 1210, 1140)):
@@ -662,6 +657,8 @@ class SchemacraftRun(QThread):
             return "打开图式构筑", position
         if position := frame.find("home/drive_assets") or frame.find("drive_assets"):
             return "打开 Drive", position
+        if not self.waiting_for_battle and self.is_defeat_retry(frame):
+            return self.leave_defeat()
         if not self.waiting_for_battle and (self.route.target is not None or frame.schema_number() is not None):
             button = frame.text_positions((2070, 1200, 2450, 1350))
             label = " ".join(text for text, _ in button)
@@ -672,6 +669,19 @@ class SchemacraftRun(QThread):
             if search(r"\benter (representation|event)\b|进入\s*(表象|事件)", label, flags=IGNORECASE):
                 return self.enter_node(frame, button[0][1])
         return None
+
+    def is_defeat_retry(self, frame):
+        # Chinese UI has no localized change_team_and_retry template yet.
+        text = frame.read_text((2050, 1200, 2460, 1360))
+        return bool(search(r"重试|retry", text, flags=IGNORECASE))
+
+    def leave_defeat(self):
+        self.end_node_battle("失败")
+        self.waiting_for_battle = False
+        self.entering_encounter = False
+        self.settle_at_map = True
+        # 点击地图格之间的空白，关闭战败后的遭遇面板。
+        return "战斗失利，返回地图结算本局", (1115, 556)
 
     def update_schema(self, frame):
         schema = frame.schema_number()
