@@ -199,11 +199,16 @@ Then run the app and check:
   archive and checks that the GUI is still alive after startup; it catches
   missing dynamic imports and startup-only failures that a source run would
   not.
-- **Linux releases use `V*-linux*` tags** and
+- **Manual Linux releases use `V*-linux*` tags** and
   `.github/workflows/release-linux.yaml`. The workflow runs ruff/pytest, builds
   on Ubuntu 22.04 (glibc 2.35), smoke-tests the archive, removes obsolete
   assets, and publishes the latest full release with a SHA-256 file. The
-  upstream Windows `release.yaml` explicitly ignores these tags.
+  upstream Windows `release.yaml` explicitly ignores these tags. Cut manual
+  releases only when requested; do not tag every fix.
+- **Nightly builds use `.github/workflows/nightly-linux.yaml`** on a 02:00
+  Asia/Shanghai schedule. They publish the rolling `linux-nightly` prerelease
+  with the fixed asset `AALC_nightly_linux_x86_64.tar.zst`; this tag does not
+  match the manual `V*-linux*` release workflow.
 - **Fork-only workflow guards** keep Windows/MirrorChyan publishing on the
   upstream repository. Do not remove `if: github.repository ==
   'KIYI671/AhabAssistantLimbusCompany'` from `ci.yaml`,
