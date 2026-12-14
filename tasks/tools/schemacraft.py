@@ -946,17 +946,11 @@ class SchemacraftRun(QThread):
         return current, total
 
     def weekly_limit_status(self, frame, boxes):
-        pairs = set()
-        for box in boxes:
-            pair = self.parse_weekly_limit(frame.read_text(box))
-            if pair is not None:
-                pairs.add(pair)
-        if not pairs:
+        pairs = [self.parse_weekly_limit(frame.read_text(box)) for box in boxes]
+        if any(pair is None for pair in pairs) or len(set(pairs)) != 1:
             return None
-        statuses = {current >= total for current, total in pairs}
-        if len(statuses) != 1:
-            return None
-        return "reached" if statuses.pop() else "below"
+        current, total = pairs[0]
+        return "reached" if current >= total else "below"
 
     def reset_reward_choices(self):
         self.reward_picks.clear()
