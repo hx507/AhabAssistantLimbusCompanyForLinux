@@ -28,6 +28,7 @@ RESULT_CONFIRM = (2235, 1320)
 PASS_CONFIRM = (1280, 1024)
 REWARD_CONFIRM = (2257, 1314)
 TEAM_LIMIT_CANCEL = (1120, 1268)
+TEAM_LIMIT_REMOVE = (1427, 1288)
 SCHEMA_CONFIRM = (2293, 1317)
 START_CRAFT = (2285, 1305)
 ROLL_DICE = (2138, 1086)
@@ -119,6 +120,22 @@ class SchemacraftFrame:
         tab = cv2.cvtColor(self.color[top:bottom, left:right], cv2.COLOR_RGB2GRAY)
         return np.mean(tab > 190) > 0.04
 
+    def team_limit_cards(self):
+        """Return card centers in the team-limit removal grid (3 columns x 2 rows)."""
+        centers = []
+        for y in (573, 909):
+            for x in (996, 1280, 1566):
+                cx, cy = x // 2, y // 2
+                patch = self.gray[max(0, cy - 50) : cy + 50, max(0, cx - 35) : cx + 35]
+                if patch.size and np.mean(patch > 50) > 0.10:
+                    centers.append((x, y))
+        return centers
+
+    def team_limit_remove_count(self):
+        text = self.read_text((900, 120, 1700, 240))
+        match = search(r"(?:选择|choose|select)\s*(\d+)", text, flags=IGNORECASE)
+        return int(match[1]) if match else None
+
     def read_ocr(self, box):
         left, top, right, bottom = (coord // 2 for coord in box)
         crop = Image.fromarray(self.color[top:bottom, left:right])
@@ -206,6 +223,8 @@ class SchemacraftRun(QThread):
         self.reward_team_full = False
         self.keep_existing_ego = False
         self.ego_sliver_tab: tuple[int, int] | None = None
+        self.team_limit_picked: set[tuple[int, int]] = set()
+        self.team_limit_needed: int | None = None
         self.schema = None
         self.route = FloorMap()
         self.regular_wins = 0
@@ -346,6 +365,7 @@ class SchemacraftRun(QThread):
                             "确认放弃精英奖励",
                             "切换到碎片奖励",
                             "队伍已满，改领人格碎片",
+                            "确认移除超编人格",
                             "保留已有 E.G.O.",
                             "改领 E.G.O. 碎片",
                             "招募新的人格",
@@ -429,6 +449,10 @@ class SchemacraftRun(QThread):
                 auto.mouse_to_blank((left + px, top + py))
 
     def next_action(self, frame: SchemacraftFrame):
+        team_limit = frame.find("team_limit_exceeded_assets")
+        if not team_limit and (self.team_limit_picked or self.team_limit_needed is not None):
+            self.team_limit_picked.clear()
+            self.team_limit_needed = None
         if position := (
             frame.find("tutorial_back_assets", threshold=0.93)
             or frame.find("tutorial_back_mobile_assets", threshold=0.93)
@@ -508,9 +532,21 @@ class SchemacraftRun(QThread):
                     self.keep_existing_ego = True
                     return "保留已有 E.G.O.", position
             return None
-        if frame.find("team_limit_exceeded_assets"):
+        if team_limit:
             self.reward_team_full = True
             self.skip_pending_reward()
+            if self.team_limit_needed is None:
+                self.team_limit_needed = frame.team_limit_remove_count() or 2
+            cards = frame.team_limit_cards()
+            for card in cards:
+                if card in self.team_limit_picked:
+                    continue
+                if len(self.team_limit_picked) >= self.team_limit_needed:
+                    break
+                self.team_limit_picked.add(card)
+                return f"移除超编人格 {len(self.team_limit_picked)}/{self.team_limit_needed}", card
+            if len(self.team_limit_picked) >= self.team_limit_needed:
+                return "确认移除超编人格", TEAM_LIMIT_REMOVE
             return "保留现有队伍", TEAM_LIMIT_CANCEL
         if frame.find("battle_report_assets"):
             self.end_node_battle("胜利")
@@ -829,6 +865,8 @@ class SchemacraftRun(QThread):
         self.reward_team_full = False
         self.keep_existing_ego = False
         self.ego_sliver_tab = None
+        self.team_limit_picked.clear()
+        self.team_limit_needed = None
 
     def skip_pending_reward(self):
         if self.pending_reward is not None:
