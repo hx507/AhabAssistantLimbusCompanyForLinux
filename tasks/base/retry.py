@@ -227,13 +227,14 @@ def retry():
         if auto.click_element("base/retry.png", threshold=0.9):
             auto.mouse_to_blank()
             continue
-        if (
-            auto.find_element("base/retry_countdown.png")
-            or auto.find_element("base/retry.png")
-            or auto.find_element("base/try_again.png")
+        if auto.find_element("base/retry_countdown.png", threshold=0.9) or auto.find_element(
+            "base/try_again.png", threshold=0.9
         ):
-            auto.click_element("base/retry.png", threshold=0.9)
-            continue
+            if auto.click_element("base/retry.png", threshold=0.9):
+                auto.mouse_to_blank()
+                continue
+            log.warning("检测到重试画面但未匹配到重试按钮，跳过自动重试")
+            break
         if auto.find_element("base/clear_all_caches_assets.png", model="clam"):
             if auto.click_element("base/update_confirm_assets.png"):
                 continue
