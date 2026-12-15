@@ -28,6 +28,10 @@ from .screenshot import ScreenShot
 # ponytail: 交互门最长关闭时间。监控线程卡在持久弹窗上时,超时放行业务输入,
 # 恢复 retry() 等流程的卡死看门狗(kill_game/restart_game)。
 GATE_WAIT_TIMEOUT = 30.0
+DEFAULT_SCREENSHOT_INTERVAL = 0.25
+
+# 这些输入只移动指针/悬停，不改变游戏界面，不应让当前截图失效。
+FRAME_PRESERVING_INTERACTIONS = frozenset({"mouse_to_blank", "mouse_move_path"})
 
 # 手动停止脚本时置位；任务线程在截图/输入/暂停处检查并抛出 userStopError，
 # 避免 QThread.terminate() 硬杀 Python 线程造成界面卡死。
@@ -69,6 +73,8 @@ class Automation(metaclass=SingletonMeta):
         self._input_lock = threading.RLock()
         self._interaction_gate = threading.Event()
         self._interaction_gate.set()
+        self._interaction_seq = 0
+        self._screenshot_interaction_seq = 0
 
         self.init_input()
 
@@ -162,6 +168,12 @@ class Automation(metaclass=SingletonMeta):
         输入，让业务流程自身的卡死兜底(如 check_times)得以继续运行。
         """
 
+        def invoke(*args, **kwargs):
+            if method_name not in FRAME_PRESERVING_INTERACTIONS:
+                self._interaction_seq += 1
+            method = getattr(self.input_handler, method_name)
+            return method(*args, **kwargs)
+
         def wrapper(*args, **kwargs):
             raise_if_stop_requested()
             while True:
@@ -169,11 +181,9 @@ class Automation(metaclass=SingletonMeta):
                 raise_if_stop_requested()
                 with self._input_lock:
                     if gate_open and self._interaction_gate.is_set():
-                        method = getattr(self.input_handler, method_name)
-                        return method(*args, **kwargs)
+                        return invoke(*args, **kwargs)
                     if not gate_open:
-                        method = getattr(self.input_handler, method_name)
-                        return method(*args, **kwargs)
+                        return invoke(*args, **kwargs)
                     # gate_open 但等待输入锁期间门被关闭:重新等待
 
         return wrapper
@@ -181,6 +191,7 @@ class Automation(metaclass=SingletonMeta):
     def monitor_mouse_click(self, x, y, times=1):
         """由系统监控线程点击，不等待该监控线程设置的互斥门。"""
         with self._input_lock:
+            self._interaction_seq += 1
             return self.input_handler.mouse_click(x, y, times=times)
 
     def _remember_screenshot(self, screenshot: Image | None) -> None:
@@ -399,18 +410,44 @@ class Automation(metaclass=SingletonMeta):
 
         return True
 
+    def _screenshot_is_reusable(self) -> bool:
+        """当前帧是否仍可复用：未经过交互，且未超过截图间隔。"""
+        if self.screenshot is None:
+            return False
+        if self._screenshot_interaction_seq != self._interaction_seq:
+            return False
+        interval = cfg.get_value("screenshot_interval", DEFAULT_SCREENSHOT_INTERVAL)
+        if interval is None:
+            interval = DEFAULT_SCREENSHOT_INTERVAL
+        if interval <= 0:
+            return False
+        return time.time() - self.last_screenshot_time < interval
+
+    def ensure_screenshot(self, gray: bool = True) -> Image | None:
+        """确保当前截图可用于识别：同一帧内无交互且仍新鲜时直接复用。
+
+        带 ``take_screenshot=True`` 的查找经常紧跟在循环顶部的截图之后。
+        如果期间没有执行点击/按键，也没有超过截图间隔，再次截图只会重复
+        支付等待和采集开销；此时复用当前帧即可。
+        """
+        if self._screenshot_is_reusable():
+            return self.screenshot
+        return self.take_screenshot(gray)
+
     def take_screenshot(self, gray: bool = True, *, interval: float | None = None) -> Image | None:
         """
         截取当前屏幕并返回图像对象。
         Args:
             gray (bool): 是否将图像转换为灰度图，默认为True。
-            interval: 本次调用的截图间隔下限（秒）；None 沿用全局配置或 0.85 秒兜底，不修改全局配置。
+            interval: 本次调用的截图间隔下限（秒）；None 沿用全局配置或 0.25 秒兜底，不修改全局配置。
                 实际间隔还受锁等待和截图耗时影响，不保证固定截图周期。
         Returns:
             Image | None: 成功时返回截图，底层截图未取得有效图像时返回 None。
         """
         start_time = time.time()
-        screenshot_interval_time = interval if interval is not None else (cfg.screenshot_interval or 0.85)
+        screenshot_interval_time = (
+            interval if interval is not None else (cfg.screenshot_interval or DEFAULT_SCREENSHOT_INTERVAL)
+        )
         while True:
             # 暂停在输入点之外也要生效；wait_pause 同时会检查停止请求。
             self.wait_pause()
@@ -424,11 +461,13 @@ class Automation(metaclass=SingletonMeta):
                     time.sleep(wait_time)
 
                 with self._screenshot_lock:
+                    interaction_seq = self._interaction_seq
                     result = ScreenShot.take_screenshot(gray)
                     self._remember_screenshot(result)
                 if result:
                     self.screenshot = result
                     self.last_screenshot_time = time.time()
+                    self._screenshot_interaction_seq = interaction_seq
                     return result
                 else:
                     return None
@@ -498,8 +537,8 @@ class Automation(metaclass=SingletonMeta):
         max_retries = 1 if not take_screenshot else max_retries
         for i in range(max_retries):
             if take_screenshot:
-                # 截图并根据裁剪参数获取截图结果
-                while self.take_screenshot() is None:
+                # 同一帧内复用截图，交互后或超过截图间隔才重新采集
+                while self.ensure_screenshot() is None:
                     continue
             # 根据查找类型执行不同的查找策略
             if find_type in ["image", "text"]:

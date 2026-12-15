@@ -1,8 +1,8 @@
-from time import sleep
+from time import monotonic, sleep
 
 from PIL import Image
 
-from module.automation import auto
+from module.automation import TextMatchResult, auto
 from module.config import TeamSetting, cfg
 from module.logger import log
 from module.ocr import ocr
@@ -13,32 +13,54 @@ from tasks.mirror import fusion_result, must_be_abandoned, must_purchase
 from utils.image_utils import ImageUtils
 
 
+def _wait_for_keyword_confirm_closed(timeout: float = 1.5, interval: float = 0.15) -> bool:
+    """等待关键词刷新确认弹窗关闭；超时返回 False 供上层重试。"""
+    deadline = monotonic() + timeout
+    while True:
+        screenshot = auto.take_screenshot(interval=interval)
+        if screenshot is not None and not auto.find_element(
+            "mirror/shop/refresh_keyword_confirm_assets.png"
+        ):
+            return True
+        if monotonic() >= deadline:
+            return False
+
+
 def click_leave_shop_confirm(take_screenshot: bool = False) -> bool:
     """点击离开商店/选择饰品的确认按钮。
 
-    旧版模板 ``leave_shop_confirm_assets.png`` 是黑底浅色对勾，当前游戏 UI 是
-    浅色按钮 + 深色对勾，模板匹配会长期停留在低相似度。这里保留模板优先，
-    失败后用 OCR 在弹窗区域寻找“确认/Confirm”，再退回弹窗确认按钮的相对位置。
+    模板 ``leave_shop_confirm_assets.png`` 停留在旧按钮位置：default 模板的
+    有效区域在 1440p 的 (1420,958)-(1491,1013)，而当前弹窗确认按钮中心约在
+    (1563,989)，已超出 clam 模式仅向外扩 30px 的搜索范围，因此每次只能得到
+    0.17~0.34 的相似度。这里保留模板作为旧 UI 的快速路径，失败后用一次窄区域
+    OCR 同时匹配确认/取消按钮，避免对整片商店界面做两遍 OCR。
     """
     if auto.click_element("mirror/shop/leave_shop_confirm_assets.png", take_screenshot=take_screenshot):
         return True
-    if take_screenshot or auto.screenshot is None:
+    if take_screenshot:
+        if auto.ensure_screenshot() is None:
+            return False
+    elif auto.screenshot is None:
         if auto.take_screenshot() is None:
             return False
     width, height = auto.screenshot.size
-    # 弹窗大致位于屏幕中央；限制 OCR 区域，避免匹配到商店里的其他按钮。
-    crop = (int(width * 0.25), int(height * 0.15), int(width * 0.80), int(height * 0.75))
-    # 不依赖当前语言状态，直接同时查找中英文按钮文本。
-    confirm = auto.find_text_element(["确认", "Confirm"], my_crop=crop)
-    if confirm:
-        auto.mouse_click(confirm[0] + crop[0], confirm[1] + crop[1])
-        return True
-    cancel = auto.find_text_element(["取消", "Cancel"], my_crop=crop)
-    if cancel:
+    # 弹窗标题约在 (0.50w, 0.48h)，取消/确认约在 (0.42w/0.61w, 0.69h)。
+    crop = (int(width * 0.35), int(height * 0.42), int(width * 0.70), int(height * 0.76))
+    # 不依赖当前语言状态，一次 OCR 同时查找确认/取消。
+    result = auto.find_text_element(
+        {"确认": "confirm", "Confirm": "confirm", "取消": "cancel", "Cancel": "cancel"},
+        my_crop=crop,
+    )
+    if not isinstance(result, TextMatchResult):
+        return False
+    x = result.position[0] + crop[0]
+    y = result.position[1] + crop[1]
+    if result.value == "confirm":
+        auto.mouse_click(x, y)
+    else:
         # 确认按钮在取消按钮右侧；偏移约为屏幕宽度的 19.5%，与该 16:9 弹窗布局一致。
-        auto.mouse_click(cancel[0] + crop[0] + int(width * 0.195), cancel[1] + crop[1])
-        return True
-    return False
+        auto.mouse_click(x + int(width * 0.195), y)
+    return True
 
 
 class Shop:
@@ -199,7 +221,7 @@ class Shop:
                             if buy_chance <= 0:
                                 auto.mouse_click_blank(times=3)
                                 break
-                        sleep(1)
+                        sleep(0.5)
                         auto.click_element(
                             "mirror/road_in_mir/ego_gift_get_confirm_assets.png",
                             take_screenshot=True,
@@ -213,11 +235,11 @@ class Shop:
                     self.shopping_strategy and self.shopping_strategy_select in (1, 3, 4)
                 ):
                     if auto.click_element("mirror/shop/level_IV_to_buy.png", threshold=0.82):
-                        sleep(1)
+                        sleep(0.5)
                         while auto.take_screenshot() is None:
                             continue
                         if auto.click_element("mirror/shop/purchase_assets.png"):
-                            sleep(1)
+                            sleep(0.5)
                             while auto.take_screenshot() is None:
                                 continue
                             if retry() is False:
@@ -229,9 +251,9 @@ class Shop:
                             auto.mouse_click_blank()
 
                     if auto.click_element("mirror/shop/level_III_to_buy.png", threshold=0.82):
-                        sleep(1)
+                        sleep(0.5)
                         if auto.click_element("mirror/shop/purchase_assets.png", take_screenshot=True):
-                            sleep(1)
+                            sleep(0.5)
                             if retry() is False:
                                 raise self.RestartGame()
                             auto.click_element(
@@ -258,7 +280,7 @@ class Shop:
                 while system_gift:
                     gift = system_gift.pop(0)
                     auto.mouse_action_with_pos((gift[0], gift[1]), offset=True)
-                    sleep(1)
+                    sleep(0.5)
                     while auto.take_screenshot() is None:
                         continue
                     if self.system == "bleed" and not cfg.not_skip_whitegossypium:
@@ -266,7 +288,7 @@ class Shop:
                             auto.mouse_click_blank(times=2)
                         sleep(1)
                     if auto.click_element("mirror/shop/purchase_assets.png", take_screenshot=True):
-                        sleep(1)
+                        sleep(0.5)
                         auto.click_element(
                             "mirror/road_in_mir/ego_gift_get_confirm_assets.png",
                             take_screenshot=True,
@@ -292,7 +314,7 @@ class Shop:
                     while system_gift:
                         gift = system_gift.pop(0)
                         auto.mouse_action_with_pos((gift[0], gift[1]), offset=True)
-                        sleep(1)
+                        sleep(0.5)
                         while auto.take_screenshot() is None:
                             continue
                         if self.system == "bleed" and not cfg.not_skip_whitegossypium:
@@ -300,7 +322,7 @@ class Shop:
                                 auto.mouse_click_blank(times=2)
                             sleep(1)
                         if auto.click_element("mirror/shop/purchase_assets.png", take_screenshot=True):
-                            sleep(1)
+                            sleep(0.5)
                             auto.click_element(
                                 "mirror/road_in_mir/ego_gift_get_confirm_assets.png",
                                 take_screenshot=True,
@@ -318,11 +340,15 @@ class Shop:
             if retry() is False:
                 raise self.RestartGame()
 
+            keyword_refresh_left = keyword_refresh_count < self.max_keyword_refresh
+            normal_refresh_left = normal_refresh_count < self.max_normal_refresh
+            if not keyword_refresh_left and not normal_refresh_left:
+                break
             my_remaining_money = self._get_cost()
 
             if my_remaining_money < 0:
                 log.warning("无法读取剩余金钱，跳过本次刷新")
-            elif keyword_refresh_count < self.max_keyword_refresh and my_remaining_money >= 300:
+            elif keyword_refresh_left and my_remaining_money >= 300:
                 auto.mouse_click_blank(times=3)
                 if auto.click_element("mirror/shop/refresh_keyword_assets.png"):
                     sleep(1)
@@ -331,39 +357,37 @@ class Shop:
                         take_screenshot=True,
                     )
                     sleep(0.5)
-                    auto.click_element("mirror/shop/refresh_keyword_confirm_assets.png")
-                    for _ in range(3):
-                        if auto.find_element(
+                    clicked = auto.click_element("mirror/shop/refresh_keyword_confirm_assets.png")
+                    closed = _wait_for_keyword_confirm_closed() if clicked else False
+                    for _ in range(2):
+                        if closed:
+                            break
+                        log.debug("关键词刷新确认未生效，重试中")
+                        sleep(0.5)
+                        auto.click_element(
+                            f"mirror/shop/keyword/keyword_{self.system}.png",
+                            take_screenshot=True,
+                        )
+                        sleep(0.5)
+                        if auto.click_element(
                             "mirror/shop/refresh_keyword_confirm_assets.png",
                             take_screenshot=True,
                         ):
-                            log.debug("关键词刷新确认未生效，重试中")
-                            sleep(0.5)
-                            auto.click_element(
-                                f"mirror/shop/keyword/keyword_{self.system}.png",
-                                take_screenshot=True,
-                            )
-                            sleep(0.5)
-                            auto.click_element(
-                                "mirror/shop/refresh_keyword_confirm_assets.png",
-                                take_screenshot=True,
-                            )
-                        else:
-                            break
+                            closed = _wait_for_keyword_confirm_closed()
                     keyword_refresh_count += 1
                     auto.mouse_click_blank()
-                    sleep(3)
+                    sleep(1)
                     if retry() is False:
                         raise self.RestartGame()
                     if self.skill_replacement and self.replacement < 3:
                         self.replacement_skill()
                     continue
 
-            if normal_refresh_count < self.max_normal_refresh and my_remaining_money >= 200:
+            if normal_refresh_left and my_remaining_money >= 200:
                 auto.mouse_click_blank(times=3)
                 if auto.click_element("mirror/shop/refresh_assets.png"):
                     normal_refresh_count += 1
-                    sleep(3)
+                    sleep(1)
                     if retry() is False:
                         raise self.RestartGame()
                     if self.skill_replacement and self.replacement < 3:
@@ -1375,8 +1399,8 @@ class Shop:
                     continue
 
                 auto.mouse_click_blank(times=3)
-                auto.click_element("mirror/shop/return_assets.png")
-                sleep(1)
+                if auto.click_element("mirror/shop/return_assets.png"):
+                    sleep(1)
 
                 if self.skill_replacement and skill is False:
                     self.replacement_skill()

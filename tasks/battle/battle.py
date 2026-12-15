@@ -8,7 +8,7 @@ from typing import Callable, Optional
 import cv2
 import numpy as np
 
-from module.automation import auto
+from module.automation import auto, humanize
 from module.config import cfg
 from module.decorator.decorator import begin_and_finish_time_log
 from module.logger import log
@@ -21,6 +21,13 @@ from utils.image_utils import ImageUtils
 from utils.utils import find_skill3
 
 DEFENSE_FOR_SOLO_TURN_LIMIT = 5
+
+
+def _press_p_enter() -> None:
+    """Humanized consecutive P -> Enter presses."""
+    auto.key_press("p")
+    sleep(humanize.key_interval(0.08))
+    auto.key_press("enter")
 
 
 @dataclass
@@ -172,9 +179,7 @@ class Battle:
                     msg = "小指良单通连续防御失败，本回合改为P+Enter"
                 else:
                     msg = "第一回合全员防御失败，本场战斗改为P+Enter"
-                auto.key_press("p")
-                sleep(0.5)
-                auto.key_press("enter")
+                _press_p_enter()
             elif use_limited_defense:
                 defense_for_solo_state.consume_turn()
                 limited_defense_succeeded = True
@@ -183,9 +188,7 @@ class Battle:
                     log.info("本次镜牢的连续防御已完成，后续回合恢复普通战斗操作")
             sleep(2)
             if not auto.find_element("battle/pause_assets.png", take_screenshot=True):
-                auto.key_press("p")
-                sleep(0.5)
-                auto.key_press("enter")
+                _press_p_enter()
         elif self.defense_all_time:
             msg = "使用全员防御模式开始战斗"
             defense_solution()
@@ -195,18 +198,12 @@ class Battle:
             msg = f"使用{mode_name}3技能模式开始战斗"
             if self._chain_battle(prioritize_skill_3=use_prioritize_skill_3) is False:
                 msg = f"使用{mode_name}三技能的链接战失败，本场战斗改为P+Enter"
-                auto.key_press("p")
-                sleep(0.5)
-                auto.key_press("enter")
+                _press_p_enter()
             sleep(2)
             if not auto.find_element("battle/pause_assets.png", take_screenshot=True):
-                auto.key_press("p")
-                sleep(0.5)
-                auto.key_press("enter")
+                _press_p_enter()
         else:
-            auto.key_press("p")
-            sleep(0.5)
-            auto.key_press("enter")
+            _press_p_enter()
             msg = "使用P+Enter开始战斗"
             if self.mouse_click_rate:
                 my_scale = cfg.set_win_size / 1440
@@ -303,7 +300,7 @@ class Battle:
 
             # 如果正在交战过程
             if auto.find_element("battle/pause_assets.png"):
-                sleep(2 * waiting)  # 战斗播片中增大间隔
+                sleep(max(0.3, waiting * 0.5))  # 战斗播片期间短轮询，及时识别回合/结束
                 chance = self.INIT_CHANCE
                 first_turn = False
                 defense_for_solo_used_this_turn = False

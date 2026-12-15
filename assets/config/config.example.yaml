@@ -49,7 +49,7 @@ after_completion_actions: [] # 脚本结束后的前置动作（可多选）：e
 after_completion_power_action: "none" # 脚本结束后的最终动作（单选）：none/sleep/hibernate/lock/shutdown
 
 # 脚本运行速度设置
-screenshot_interval: 0.85 # 截图间隔时间
+screenshot_interval: 0.25 # 截图间隔时间
 mouse_action_interval: 0.5 # 鼠标操作间隔时间
 mouse_down_duration: 0.1 # 鼠标按下持续时间
 humanize_input: False # 随机化点击偏移与输入节奏，降低固定脚本感

@@ -380,7 +380,7 @@ class Mirror:
             if auto.find_element("mirror/road_in_mir/legend_assets.png"):
                 theme_pack_active = False
                 auto.mouse_to_blank()
-                while auto.take_screenshot() is None:
+                while auto.ensure_screenshot() is None:
                     continue
                 if auto.click_element("mirror/road_in_mir/ego_gift_get_confirm_assets.png"):
                     continue
@@ -402,7 +402,7 @@ class Mirror:
                 if cfg.floor_3_exit and self.floor >= 4:
                     continue
 
-                while auto.take_screenshot() is None:
+                while auto.ensure_screenshot() is None:
                     continue
                 if auto.find_element("mirror/road_in_mir/legend_assets.png"):
                     _, elapsed = self._time_call(self.search_road)
