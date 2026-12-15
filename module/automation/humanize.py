@@ -225,7 +225,13 @@ class Humanizer:
     def move_path(
         self, start: tuple[float, float], end: tuple[float, float], duration: float
     ) -> tuple[list[tuple[float, float]], float]:
-        """Cubic Bézier path with smoothstep timing and a slight random arc."""
+        """Bounded Bézier path with independent bends, skewed timing and tremor.
+
+        Two independent lateral control offsets avoid producing scaled copies of
+        the same S-curve for repeated moves between the same endpoints. A small
+        mean-reverting tremor and randomized step count/easing add path variety
+        while keeping every point inside the profile's bounded wobble range.
+        """
         sx, sy = float(start[0]), float(start[1])
         ex, ey = float(end[0]), float(end[1])
         dx, dy = ex - sx, ey - sy
@@ -234,21 +240,35 @@ class Humanizer:
             return [(ex, ey)], 0.0
 
         p = self.profile
-        steps = max(8, min(30, int(duration / 0.025)))
+        base_steps = max(8, min(30, int(duration / 0.025)))
+        steps = max(8, min(36, int(round(base_steps * self._uniform(0.8, 1.2)))))
         step_delay = duration / steps
         ux, uy = dx / length, dy / length
         px, py = -uy, ux
-        curve = length * self._uniform(-float(p["curve"]), float(p["curve"]))
-        c1x, c1y = sx + dx * 0.33 + px * curve, sy + dy * 0.33 + py * curve
-        c2x, c2y = sx + dx * 0.66 - px * curve * 0.6, sy + dy * 0.66 - py * curve * 0.6
+        # Each control point gets its own bounded lateral offset.
+        bend_bound = length * float(p["curve"]) * 0.4
+        bend1 = self._uniform(-bend_bound, bend_bound)
+        bend2 = self._uniform(-bend_bound, bend_bound)
+        split1 = self._uniform(0.24, 0.44)
+        split2 = self._uniform(0.56, 0.78)
+        c1x, c1y = sx + dx * split1 + px * bend1, sy + dy * split1 + py * bend1
+        c2x, c2y = sx + dx * split2 + px * bend2, sy + dy * split2 + py * bend2
+        speed_power = self._uniform(0.8, 1.25)
+        tremor_bound = min(2.5, max(0.5, length * float(p["curve"]) * 0.03))
+        tremor = 0.0
 
         points: list[tuple[float, float]] = []
         for index in range(1, steps + 1):
             u = index / steps
-            t = u * u * (3.0 - 2.0 * u)
+            t = (u * u * (3.0 - 2.0 * u)) ** speed_power
             mt = 1.0 - t
             x = mt**3 * sx + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t**3 * ex
             y = mt**3 * sy + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t**3 * ey
+            if index < steps:
+                tremor = 0.7 * tremor + self._gauss(0.0, tremor_bound * 0.35)
+                offset = _clip(tremor, -tremor_bound, tremor_bound) * math.sin(math.pi * u)
+                x += px * offset
+                y += py * offset
             points.append((x, y))
         points[-1] = (ex, ey)
         return points, step_delay

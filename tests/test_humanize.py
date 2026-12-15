@@ -70,6 +70,39 @@ def test_move_path_is_curved_and_ends_at_target() -> None:
     assert max(deviations) > 1.0
 
 
+def test_move_paths_vary_in_shape_and_remain_bounded() -> None:
+    humanizer = _humanizer()
+    start = (100.0, 100.0)
+    end = (1100.0, 500.0)
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    profile = humanizer.profile
+    max_allowed = length * float(profile["curve"]) * 0.65 + 2.5
+    shapes = set()
+    for _ in range(80):
+        duration = humanizer.move_duration(length, 80.0)
+        points, step_delay = humanizer.move_path(start, end, duration)
+        assert step_delay > 0
+        assert points[-1] == end
+        assert 8 <= len(points) <= 36
+
+        def lateral(point):
+            return ((point[0] - start[0]) * dy - (point[1] - start[1]) * dx) / length
+
+        deviations = [lateral(point) for point in points]
+        assert max(abs(value) for value in deviations) <= max_allowed
+        third = len(points) // 3
+        shapes.add(
+            tuple(
+                1 if lateral(points[index]) > 0 else -1
+                for index in (third, len(points) // 2, len(points) - 2 - third)
+            )
+        )
+    # Independent control-point bends should produce multiple sign patterns,
+    # not just scaled/mirrored copies of one S-curve.
+    assert len(shapes) >= 3
+
+
 def test_drag_points_have_a_small_wobble_and_exact_endpoint() -> None:
     humanizer = _humanizer()
     start = (100.0, 100.0)
