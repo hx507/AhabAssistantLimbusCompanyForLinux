@@ -3,12 +3,11 @@ from pathlib import Path
 from re import IGNORECASE, findall, search
 from threading import Event
 from time import monotonic, time_ns
+from typing import Callable
 
 import cv2
 import numpy as np
 from PIL import Image
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from module.automation import auto
 from module.config import cfg
@@ -17,7 +16,6 @@ from module.logger import log
 from module.ocr import ocr
 from tasks.base.retry import get_task_stall_timeout, retry
 from tasks.tools.schemacraft_map import FloorMap, read_map
-from tasks.tools.ui_style import apply_tool_window_theme
 from utils.image_utils import ImageUtils
 from utils.path_manager import path_manager
 
@@ -28,7 +26,6 @@ RESULT_CONFIRM = (2235, 1320)
 PASS_CONFIRM = (1280, 1024)
 REWARD_CONFIRM = (2257, 1314)
 TEAM_LIMIT_CANCEL = (1120, 1268)
-TEAM_LIMIT_REMOVE = (1427, 1288)
 SCHEMA_CONFIRM = (2293, 1317)
 START_CRAFT = (2285, 1305)
 ROLL_DICE = (2138, 1086)
@@ -133,41 +130,24 @@ class SchemacraftFrame:
         tab = self.color[top:bottom, left:right].astype(np.int16)
         return np.mean(tab[:, :, 2] - tab[:, :, 0]) > 9
 
-    def selected_reward_tab(self, box):
-        """Reward-card tabs mark the active option with a bright pill, not blue."""
-        left, top, right, bottom = (coord // 2 for coord in box)
-        tab = cv2.cvtColor(self.color[top:bottom, left:right], cv2.COLOR_RGB2GRAY)
-        return np.mean(tab > 190) > 0.04
+    def _pill_metrics(self, center):
+        cx, cy = center
+        height, width = self.gray.shape
+        left = max(0, (cx - 56) // 2)
+        right = min(width, (cx + 56) // 2)
+        top = max(0, (cy - 18) // 2)
+        bottom = min(height, (cy + 18) // 2)
+        gray = self.gray[top:bottom, left:right]
+        if gray.size == 0:
+            return 0.0, 0.0
+        color = self.color[top:bottom, left:right].astype(np.int16)
+        rim = np.concatenate((gray[:3, :], gray[-3:, :]), axis=0)
+        return float(np.mean(color[:, :, 2] - color[:, :, 0])), float(np.mean(rim))
 
-    def team_limit_cards(self):
-        """Return card centers in the team-limit removal dialog."""
-        left, top, right, bottom = (coord // 2 for coord in (850, 420, 1720, 1080))
-        bright = self.gray[top:bottom, left:right] > 45
-        active = bright.mean(axis=0) > 0.10
-        columns = []
-        start = None
-        for index, value in enumerate(active):
-            if value and start is None:
-                start = index
-            if not value and start is not None:
-                if index - start >= 60:
-                    columns.append((left + start + (index - start) / 2) * 2)
-                start = None
-        if start is not None and len(active) - start >= 60:
-            columns.append((left + start + (len(active) - start) / 2) * 2)
-        centers = []
-        for y in (586, 925):
-            for x in columns:
-                cx, cy = round(x) // 2, y // 2
-                patch = self.gray[cy - 50 : cy + 50, max(0, cx - 32) : cx + 32]
-                if patch.size and np.mean(patch > 45) > 0.08:
-                    centers.append((round(x), y))
-        return centers
-
-    def team_limit_remove_count(self):
-        text = self.read_text((900, 120, 1700, 240))
-        match = search(r"(?:选择|choose|select)\s*(\d+)", text, flags=IGNORECASE)
-        return int(match[1]) if match else None
+    def card_tab_selected(self, target, other):
+        target_blue, target_rim = self._pill_metrics(target)
+        other_blue, other_rim = self._pill_metrics(other)
+        return target_blue - other_blue > 9 or target_rim > other_rim + 8
 
     def read_ocr(self, box):
         left, top, right, bottom = (coord // 2 for coord in box)
@@ -176,7 +156,22 @@ class SchemacraftFrame:
         return ocr.run(crop)
 
     def read_text(self, box):
-        return " ".join(self.read_ocr(box).txts or ())
+        result = self.read_ocr(box)
+        if not result.txts:
+            return ""
+        if result.boxes is None:
+            return " ".join(result.txts)
+        items = sorted(
+            ((float(y), float(x), text) for text, (x, y) in zip(result.txts, np.asarray(result.boxes).mean(axis=1))),
+            key=lambda item: (item[0], item[1]),
+        )
+        rows: list[list[tuple[float, float, str]]] = []
+        for item in items:
+            if rows and abs(item[0] - rows[-1][0][0]) <= 30:
+                rows[-1].append(item)
+            else:
+                rows.append([item])
+        return " ".join(text for row in rows for _, _, text in sorted(row, key=lambda item: item[1]))
 
     def text_positions(self, box):
         left, top = (coord // 2 for coord in box[:2])
@@ -242,22 +237,21 @@ class RewardChoice:
     deadline: float
 
 
-class SchemacraftRun(QThread):
-    status = Signal(str)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
+class SchemacraftRunner:
+    def __init__(self, on_status: Callable[[str], None] | None = None):
+        self._on_status = on_status
         self.completed_rounds = 0
         self.stop_requested = Event()
         self.waiting_for_battle = False
         self.reward_picks = set()
         self.missed_reward_picks = set()
         self.pending_reward: RewardChoice | None = None
+        self.pending_sliver_tab: tuple[int, int] | None = None
         self.reward_team_full = False
+        self.keep_existing_team = False
+        self.team_sliver_tab: tuple[int, int] | None = None
         self.keep_existing_ego = False
         self.ego_sliver_tab: tuple[int, int] | None = None
-        self.team_limit_picked: set[tuple[int, int]] = set()
-        self.team_limit_needed: int | None = None
         self.respite_picked = False
         self.schema = None
         self.route = FloorMap()
@@ -280,12 +274,16 @@ class SchemacraftRun(QThread):
         self.map_since: float | None = None
         self.inactive_since: float | None = None
 
+    def _emit_status(self, message: str) -> None:
+        if self._on_status is not None:
+            self._on_status(message)
+
     def run(self):
         try:
             self._play()
         except Exception as error:
             log.exception("图式构筑运行出错")
-            self.status.emit(f"图式构筑已停止（{error}）")
+            self._emit_status(f"图式构筑已停止（{error}）")
         finally:
             self.log_node(interrupted=True)
 
@@ -294,29 +292,25 @@ class SchemacraftRun(QThread):
         if cfg.simulator:
             from tasks.base.script_task_scheme import init_game
 
-            self.status.emit("正在连接模拟器")
+            self._emit_status("正在连接模拟器")
             init_game()
             require_foreground = False
             log.info("图式构筑：已连接模拟器，使用截图和触控")
         else:
             hwnd = screen.handle.init_handle(screen.title)
             if not hwnd:
-                raise RuntimeError("请先打开游戏客户端")
+                raise RuntimeError("请先打开 Windows 游戏客户端")
             auto.init_input()
             require_foreground = not cfg.background_click or cfg.win_input_type == "foreground"
-            # Linux background input needs a nested display (gamescope); without
-            # one it degrades to foreground input and needs window focus.
-            if hasattr(screen.handle, "nested") and not screen.handle.nested:
-                require_foreground = True
             if screen.handle.isMinimized:
                 screen.handle.restore()
             if require_foreground and not screen.handle.isActive:
                 try:
                     screen.handle.setForeground()
                 except Exception:
-                    self.status.emit("请将游戏切到前台")
+                    self._emit_status("请将游戏切到前台")
             log.info(
-                "图式构筑：已连接游戏客户端，输入=%s，后台截图=%s",
+                "图式构筑：已连接 Windows 客户端，输入=%s，后台截图=%s",
                 type(auto.input_handler).__name__,
                 bool(cfg.background_click),
             )
@@ -331,7 +325,7 @@ class SchemacraftRun(QThread):
         last_click = last_progress
         last_connection_check = last_progress
         battle_turn = 0
-        self.status.emit("正在识别游戏画面")
+        self._emit_status("正在识别游戏画面")
         while not self.stop_requested.is_set():
             if hwnd is not None and (screen.handle.hwnd != hwnd or not screen.handle.is_window_valid()):
                 raise RuntimeError("游戏窗口已关闭")
@@ -339,7 +333,7 @@ class SchemacraftRun(QThread):
                 if self.inactive_since is None:
                     self.inactive_since = monotonic()
                     log.info("图式构筑：等待游戏窗口回到前台")
-                    self.status.emit("等待游戏窗口回到前台")
+                    self._emit_status("等待游戏窗口回到前台")
                 self.stop_requested.wait(0.75)
                 continue
             if self.inactive_since is not None:
@@ -350,7 +344,7 @@ class SchemacraftRun(QThread):
                 if self.pending_reward is not None:
                     self.pending_reward.deadline += foreground_wait
                 self.inactive_since = None
-                self.status.emit("继续识别游戏画面")
+                self._emit_status("继续识别游戏画面")
             frame = None
             if (image := auto.take_screenshot(gray=False, interval=0)) is not None:
                 width, height = image.size
@@ -399,7 +393,6 @@ class SchemacraftRun(QThread):
                             "确认放弃精英奖励",
                             "切换到碎片奖励",
                             "队伍已满，改领人格碎片",
-                            "确认移除超编人格",
                             "保留已有 E.G.O.",
                             "改领 E.G.O. 碎片",
                             "招募新的人格",
@@ -422,13 +415,13 @@ class SchemacraftRun(QThread):
                     label, position = action
                     if position is None:
                         log.info(f"图式构筑：{label}")
-                        self.status.emit(label)
+                        self._emit_status(label)
                         return
                     if self.stop_requested.is_set():
                         break
                     if hwnd is None or (screen.handle.hwnd == hwnd and (not require_foreground or screen.handle.isActive)):
                         self.perform_action(position, width, height, steam=hwnd is not None)
-                        self.status.emit(label)
+                        self._emit_status(label)
                         log.info(f"图式构筑：{label}")
                         last_click = monotonic()
                         # 战后弹窗和奖励选项间的往返不代表流程已推进。
@@ -459,7 +452,7 @@ class SchemacraftRun(QThread):
             if monotonic() - last_progress > timeout:
                 raise RuntimeError(f"等待下一步超过 {timeout} 秒。请查看游戏当前画面，再点开始可继续")
             self.stop_requested.wait(0.75)
-        self.status.emit("图式构筑已停止")
+        self._emit_status("图式构筑已停止")
 
     def perform_action(self, position, width, height, *, steam):
         x = round(position[0] * width / 2560)
@@ -485,11 +478,19 @@ class SchemacraftRun(QThread):
                 left, top, _, _ = screen.handle.rect(True)
                 auto.mouse_to_blank((left + px, top + py))
 
+    @staticmethod
+    def has_wrapped_results(frame: SchemacraftFrame) -> bool:
+        # 新版英文结算标题分为两行。先检查标题、经验和确认按钮的蓝色区域，避免每帧调用 OCR。
+        title_box = (40, 32, 310, 155)
+        if (
+            frame.blue_fraction(title_box) < 0.07
+            or frame.blue_fraction((306, 82, 670, 122)) < 0.10
+            or not frame.bottom_right_button_ready((2110, 1240, 2450, 1360))
+        ):
+            return False
+        return "".join(frame.read_text(title_box).lower().split()) == "finalbattleresults"
+
     def next_action(self, frame: SchemacraftFrame):
-        team_limit = frame.find("team_limit_exceeded_assets")
-        if not team_limit and (self.team_limit_picked or self.team_limit_needed is not None):
-            self.team_limit_picked.clear()
-            self.team_limit_needed = None
         if self.respite_picked and not frame.find("respite_title_assets"):
             self.respite_picked = False
         if position := (
@@ -510,7 +511,7 @@ class SchemacraftRun(QThread):
             return None
         if frame.find("pass_level_up_assets"):
             return "确认通行证经验", PASS_CONFIRM
-        if frame.find("final_battle_results_assets"):
+        if frame.find("final_battle_results_assets") or self.has_wrapped_results(frame):
             self.log_node()
             self.waiting_for_battle = False
             self.checked_lobby_limit = False
@@ -543,24 +544,11 @@ class SchemacraftRun(QThread):
                     self.keep_existing_ego = True
                     return "保留已有 E.G.O.", position
             return None
-        if team_limit:
+        if frame.find("team_limit_exceeded_assets"):
             self.reward_team_full = True
+            self.keep_existing_team = True
+            self.team_sliver_tab = None
             self.skip_pending_reward()
-            if self.team_limit_needed is None:
-                self.team_limit_needed = frame.team_limit_remove_count() or 2
-            cards = frame.team_limit_cards()
-            for card in cards:
-                if any(
-                    abs(card[0] - picked[0]) <= 60 and abs(card[1] - picked[1]) <= 60
-                    for picked in self.team_limit_picked
-                ):
-                    continue
-                if len(self.team_limit_picked) >= self.team_limit_needed:
-                    break
-                self.team_limit_picked.add(card)
-                return f"移除超编人格 {len(self.team_limit_picked)}/{self.team_limit_needed}", card
-            if len(self.team_limit_picked) >= self.team_limit_needed:
-                return "确认移除超编人格", TEAM_LIMIT_REMOVE
             return "保留现有队伍", TEAM_LIMIT_CANCEL
         if frame.find("battle_report_assets"):
             self.end_node_battle("胜利")
@@ -586,25 +574,47 @@ class SchemacraftRun(QThread):
         if boss_reward or frame.find("clear_reward", (240, 27, 840, 89), threshold=0.88):
             if not boss_reward:
                 self.record_regular_win()
-            if full := frame.find("team_full", (300, 1078, 2110, 1164), threshold=0.77):
+            if full := frame.find("team_full", (300, 520, 2110, 720), threshold=0.77):
                 self.reward_team_full = True
+                self.keep_existing_team = False
+                self.team_sliver_tab = None
                 self.skip_pending_reward()
                 x, _ = full[0]
-                return "队伍已满，改领人格碎片", (x + 82, 384)
+                self.pending_sliver_tab = (x + 82, 384)
+                return "队伍已满，改领人格碎片", self.pending_sliver_tab
+            if self.keep_existing_team:
+                # 取消超员弹窗后满员人格仍处于选中态，将同一张卡改为碎片后再确认。
+                if self.team_sliver_tab is None:
+                    id_area = self._id_tab_area(frame)
+                    for x, y in self._id_sliver_tabs(frame, id_area):
+                        if (
+                            frame.blue_fraction((x - 145, 405, x + 45, 427)) > 0.15
+                            and frame.card_tab_selected((x - 144, y), (x, y))
+                        ):
+                            self.team_sliver_tab = (x, y)
+                            break
+                if self.team_sliver_tab is None:
+                    return None
+                x, y = self.team_sliver_tab
+                if not frame.card_tab_selected((x, y), (x - 144, y)):
+                    return "队伍已满，改领人格碎片", self.team_sliver_tab
+                self.keep_existing_team = False
+                self.team_sliver_tab = None
             if self.keep_existing_ego:
                 # 取消弹窗后替换选项仍然选中，将同一张卡改为碎片后再确认。
                 if self.ego_sliver_tab is None:
                     for text, (x, y) in frame.text_positions((1470, 340, 2350, 413)):
-                        if search(r"sliver|碎片|残片", text, flags=IGNORECASE) and (
-                            frame.selected_reward_tab((x - 194, y - 13, x - 98, y + 13))
-                            or frame.selected_reward_tab((x - 48, y - 13, x + 48, y + 13))
+                        if (
+                            search(r"sliver|残片", text, flags=IGNORECASE)
+                            and frame.blue_fraction((x - 145, 405, x + 45, 427)) > 0.15
+                            and frame.card_tab_selected((x - 144, y), (x, y))
                         ):
                             self.ego_sliver_tab = (x, y)
                             break
                 if self.ego_sliver_tab is None:
                     return None
                 x, y = self.ego_sliver_tab
-                if not frame.selected_reward_tab((x - 48, y - 13, x + 48, y + 13)):
+                if not frame.card_tab_selected((x, y), (x - 144, y)):
                     return "改领 E.G.O. 碎片", self.ego_sliver_tab
                 self.keep_existing_ego = False
                 self.ego_sliver_tab = None
@@ -956,16 +966,50 @@ class SchemacraftRun(QThread):
         self.reward_picks.clear()
         self.missed_reward_picks.clear()
         self.pending_reward = None
+        self.pending_sliver_tab = None
         self.reward_team_full = False
+        self.keep_existing_team = False
+        self.team_sliver_tab = None
         self.keep_existing_ego = False
         self.ego_sliver_tab = None
-        self.team_limit_picked.clear()
-        self.team_limit_needed = None
 
     def skip_pending_reward(self):
         if self.pending_reward is not None:
             self.missed_reward_picks.add((self.pending_reward.label, self.pending_reward.position[0]))
             self.pending_reward = None
+
+    @staticmethod
+    def _id_tab_area(frame: SchemacraftFrame, ego_pips: list[tuple[int, int]] | None = None):
+        if ego_pips is None:
+            raw_ego = frame.find("ego_reward_pips", (1100, 410, 2350, 690), threshold=0.83)
+            ego_pips = sorted(raw_ego) if isinstance(raw_ego, list) else []
+        return (280, 340, min((x for x, _ in ego_pips), default=2200), 414)
+
+    def _id_sliver_tabs(self, frame: SchemacraftFrame, id_area) -> list[tuple[int, int]]:
+        raw = frame.find("sliver_tab", id_area, threshold=0.84)
+        tabs: list[tuple[int, int]] = sorted(raw) if isinstance(raw, list) else []
+        if self.pending_sliver_tab is not None:
+            px, py = self.pending_sliver_tab
+            if id_area[0] <= px <= id_area[2] and not any(abs(px - x) < 40 for x, _ in tabs):
+                tabs.insert(0, (px, py))
+        if not tabs:
+            tabs = sorted(
+                pos
+                for text, pos in frame.text_positions(id_area)
+                if search(r"sliver|残片", text, flags=IGNORECASE)
+                and not search(r"e\.?g\.?[o0]", text, flags=IGNORECASE)
+            )
+        return tabs
+
+    def _reward_candidates(self, frame: SchemacraftFrame, label: str, id_area, ego_pips: list[tuple[int, int]]):
+        if label == "招募新的人格":
+            if self.reward_team_full:
+                return []
+            raw = frame.find("team_tab", id_area, threshold=0.82)
+            return sorted(raw) if isinstance(raw, list) else []
+        if label == "选取 E.G.O.":
+            return ego_pips
+        return self._id_sliver_tabs(frame, id_area)
 
     def choose_reward(self, frame: SchemacraftFrame):
         counts = {category: (0, 1) for category in ("ID", "EGO") if frame.has_empty_counter(category.lower())}
@@ -985,18 +1029,18 @@ class SchemacraftRun(QThread):
             else:
                 self.skip_pending_reward()
 
-        area = (280, 340, 2200, 414)
-        for label, category, image, box, threshold, x_offset in (
-            ("招募新的人格", "ID", "team_tab", area, 0.89, 83),
-            ("选取 E.G.O.", "EGO", "ego_reward_pips", (1100, 410, 2350, 690), 0.83, 95),
-            ("选取人格碎片", "ID", "sliver_tab", area, 0.91, -83),
+        raw_ego = frame.find("ego_reward_pips", (1100, 410, 2350, 690), threshold=0.83)
+        ego_pips: list[tuple[int, int]] = sorted(raw_ego) if isinstance(raw_ego, list) else []
+        id_area = self._id_tab_area(frame, ego_pips)
+        for label, category, x_offset in (
+            ("招募新的人格", "ID", 83),
+            ("选取 E.G.O.", "EGO", 95),
+            ("选取人格碎片", "ID", -83),
         ):
-            if image == "team_tab" and self.reward_team_full:
-                continue
             count, total = counts.get(category, (0, 0))
             if count >= total:
                 continue
-            for x, y in sorted(frame.find(image, box, threshold=threshold)):
+            for x, y in self._reward_candidates(frame, label, id_area, ego_pips):
                 position = (x + x_offset, 600)
                 if any(abs(position[0] - picked) < 170 for picked in self.reward_picks):
                     continue
@@ -1005,61 +1049,14 @@ class SchemacraftRun(QThread):
                     for missed_label, missed_x in self.missed_reward_picks
                 ):
                     continue
-                if label == "选取人格碎片" and not frame.selected_reward_tab((x - 54, y - 13, x + 54, y + 13)):
-                    return "切换到碎片奖励", (x, y)
+                if frame.blue_fraction((position[0] - 110, 405, position[0] + 110, 427)) > 0.15:
+                    continue
+                if label == "选取人格碎片":
+                    if not frame.card_tab_selected((x, y), (x - 144, y)):
+                        self.pending_sliver_tab = (x, y)
+                        return "切换到碎片奖励", (x, y)
+                    if self.pending_sliver_tab is not None and abs(x - self.pending_sliver_tab[0]) < 40:
+                        self.pending_sliver_tab = None
                 self.pending_reward = RewardChoice(label, position, category, count, monotonic() + 8)
                 return label, position
         return None
-
-
-class SchemacraftTool(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.worker = None
-        self.can_start = None
-        self.closing = False
-        self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setWindowTitle("图式构筑")
-        self.status = QLabel("击败第一层首领后结算并自动重开。前台模式需保持游戏在前台；后台模式无需切换焦点。")
-        self.status.setWordWrap(True)
-        self.button = QPushButton("开始")
-        self.button.clicked.connect(self.toggle_run)
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.status)
-        layout.addWidget(self.button)
-        self.resize(380, 120)
-        apply_tool_window_theme(self, "SchemacraftTool")
-
-    def is_running(self):
-        return self.worker is not None and self.worker.isRunning()
-
-    def toggle_run(self):
-        if self.worker is not None:
-            self.worker.stop_requested.set()
-            self.button.setEnabled(False)
-            return
-        if self.can_start is not None and not self.can_start():
-            self.status.setText("请先停止主任务并关闭其他小工具。")
-            return
-        self.worker = SchemacraftRun(self)
-        self.worker.status.connect(self.status.setText)
-        self.worker.finished.connect(self.on_finished)
-        self.button.setText("停止")
-        self.worker.start()
-
-    def on_finished(self):
-        self.worker.deleteLater()
-        self.worker = None
-        if self.closing:
-            self.close()
-            return
-        self.button.setText("开始")
-        self.button.setEnabled(True)
-
-    def closeEvent(self, event):
-        if self.is_running():
-            self.closing = True
-            self.worker.stop_requested.set()
-            event.ignore()
-            return
-        super().closeEvent(event)

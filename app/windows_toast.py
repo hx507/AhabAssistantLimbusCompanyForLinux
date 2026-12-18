@@ -5,6 +5,13 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable
 
+if sys.platform == "win32":
+    import winreg
+
+from PySide6.QtWidgets import QApplication
+
+from app import mediator
+
 IS_WINDOWS = sys.platform == "win32"
 
 if IS_WINDOWS:
@@ -20,9 +27,6 @@ if IS_WINDOWS:
             ToastDuration,
             ToastImage,
             ToastImagePosition,
-            ToastInputSelectionBox,
-            ToastInputTextBox,
-            ToastSelection,
         )
 
         IMPORT_SUCCESS = True
@@ -72,16 +76,6 @@ except ImportError:
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from module.config import cfg
     from module.logger import log
-
-import os
-import sys
-
-if sys.platform == "win32":
-    import winreg
-
-from PySide6.QtWidgets import QApplication
-
-from app import mediator
 
 APPID = "AALC_Notification"
 """注册表内的应用ID"""

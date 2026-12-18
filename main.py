@@ -1,4 +1,3 @@
-# ruff: noqa: E402
 import os
 import socket
 import sys
@@ -36,11 +35,14 @@ if sys.platform == "win32":
 
 # 先配好日志（给 "AALC" logger 挂 handler），再 import 会在 import 期就打日志的 app/config 模块，
 # 否则那些启动日志会丢。
+from app.common.log_dispatcher import attach_ui_logging, translate_logger_message
 from module.logger import log
 from module.logger.my_log import Logger
 
-Logger()
+Logger(translator=translate_logger_message)
+attach_ui_logging()
 
+# 管理员权限检查仅在 Windows 执行；Linux 构建不 import pyuac。
 from app.language_manager import LanguageManager
 from app.my_app import MainWindow
 from module.config import cfg

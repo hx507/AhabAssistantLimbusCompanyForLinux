@@ -241,7 +241,7 @@ AALC would not exist without these open-source projects:
 | March7thAssistant | [March7thAssistant](https://github.com/moesnow/March7thAssistant) | Development ideas and patterns |
 | BAAS | [blue_archive_auto_script](https://github.com/pur1fying/blue_archive_auto_script) | Emulator-related code |
 
-[ChineseFont.ttf](../../app/fonts/ChineseFont.ttf) is from [Sarasa-Gothic](https://github.com/be5invis/Sarasa-Gothic) under the **SIL Open Font License**.
+The file [ChineseFont.ttf](../../app/fonts/ChineseFont.ttf) is subsetted from [Sarasa-Gothic](https://github.com/be5invis/Sarasa-Gothic) (Sarasa Gothic SC Bold) under the **SIL Open Font License 1.1** (see [OFL.txt](../../app/fonts/OFL.txt)).
 
 ### General thanks
 
