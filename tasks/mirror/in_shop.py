@@ -2,12 +2,13 @@ from time import monotonic, sleep
 
 from PIL import Image
 
-from module.automation import TextMatchResult, auto
+from module.automation import auto
 from module.config import TeamSetting, cfg
 from module.logger import log
 from module.ocr import ocr
 from tasks import all_sinners_name, all_sinners_name_zh, all_systems, system_cn_zh
 from tasks.base.back_init_menu import back_init_menu
+from tasks.base.confirm_dialog import click_confirm_dialog
 from tasks.base.retry import retry
 from tasks.mirror import fusion_result, must_be_abandoned, must_purchase
 from utils.image_utils import ImageUtils
@@ -27,40 +28,11 @@ def _wait_for_keyword_confirm_closed(timeout: float = 1.5, interval: float = 0.1
 
 
 def click_leave_shop_confirm(take_screenshot: bool = False) -> bool:
-    """点击离开商店/选择饰品的确认按钮。
-
-    模板 ``leave_shop_confirm_assets.png`` 停留在旧按钮位置：default 模板的
-    有效区域在 1440p 的 (1420,958)-(1491,1013)，而当前弹窗确认按钮中心约在
-    (1563,989)，已超出 clam 模式仅向外扩 30px 的搜索范围，因此每次只能得到
-    0.17~0.34 的相似度。这里保留模板作为旧 UI 的快速路径，失败后用一次窄区域
-    OCR 同时匹配确认/取消按钮，避免对整片商店界面做两遍 OCR。
-    """
-    if auto.click_element("mirror/shop/leave_shop_confirm_assets.png", take_screenshot=take_screenshot):
-        return True
-    if take_screenshot:
-        if auto.ensure_screenshot() is None:
-            return False
-    elif auto.screenshot is None:
-        if auto.take_screenshot() is None:
-            return False
-    width, height = auto.screenshot.size
-    # 弹窗标题约在 (0.50w, 0.48h)，取消/确认约在 (0.42w/0.61w, 0.69h)。
-    crop = (int(width * 0.35), int(height * 0.42), int(width * 0.70), int(height * 0.76))
-    # 不依赖当前语言状态，一次 OCR 同时查找确认/取消。
-    result = auto.find_text_element(
-        {"确认": "confirm", "Confirm": "confirm", "取消": "cancel", "Cancel": "cancel"},
-        my_crop=crop,
+    """点击离开商店/选择饰品的确认按钮。"""
+    return click_confirm_dialog(
+        "mirror/shop/leave_shop_confirm_assets.png",
+        take_screenshot=take_screenshot,
     )
-    if not isinstance(result, TextMatchResult):
-        return False
-    x = result.position[0] + crop[0]
-    y = result.position[1] + crop[1]
-    if result.value == "confirm":
-        auto.mouse_click(x, y)
-    else:
-        # 确认按钮在取消按钮右侧；偏移约为屏幕宽度的 19.5%，与该 16:9 弹窗布局一致。
-        auto.mouse_click(x + int(width * 0.195), y)
-    return True
 
 
 class Shop:

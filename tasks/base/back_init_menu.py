@@ -4,6 +4,7 @@ from module.automation import auto
 from module.decorator.decorator import begin_and_finish_time_log
 from module.logger import log
 from tasks.base import update_model_for_retry
+from tasks.base.confirm_dialog import click_confirm_dialog
 from tasks.base.retry import click_title_screen_safely, ensure_simulator_game_started, get_task_stall_timeout, retry
 from tasks.mirror.reward_card import get_reward_card
 
@@ -70,7 +71,7 @@ def back_init_menu(*, allow_restart: bool = True):
             loop_count = LOOP_COUNT
             continue
 
-        if auto.click_element("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
+        if click_confirm_dialog("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
             continue
         if auto.click_element("mirror/road_in_mir/to_window_assets.png", threshold=0.75):
             continue

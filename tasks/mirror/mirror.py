@@ -17,8 +17,9 @@ from module.my_error.my_error import (
 from module.ocr import ocr
 from tasks import all_systems, observe_system, start_gift
 from tasks.base.back_init_menu import back_init_menu
+from tasks.base.confirm_dialog import click_confirm_dialog
 from tasks.base.make_enkephalin_module import make_enkephalin_module
-from tasks.base.retry import retry
+from tasks.base.retry import get_task_stall_timeout, retry
 from tasks.battle import battle
 from tasks.battle.battle import DefenseForSoloState
 from tasks.event import event_handling
@@ -296,7 +297,7 @@ class Mirror:
             retry()
 
             if cfg.floor_3_exit and self.floor >= 4:
-                if auto.click_element("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
+                if click_confirm_dialog("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
                     break
                 if auto.click_element("mirror/road_in_mir/forfeit_assets.png"):
                     continue
@@ -1286,7 +1287,7 @@ class Mirror:
             if auto.click_element("home/drive_assets.png") or auto.find_element("home/window_assets.png"):
                 sleep(0.5)
                 break
-            if auto.click_element("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
+            if click_confirm_dialog("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
                 break
             if auto.click_element("mirror/road_in_mir/to_window_assets.png", threshold=0.75):
                 continue
@@ -1297,11 +1298,16 @@ class Mirror:
                 return False
 
     def re_start(self):
+        deadline = time.monotonic() + get_task_stall_timeout()
         while True:
             # 自动截图
             if auto.take_screenshot() is None:
                 continue
-            if auto.click_element("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
+            if time.monotonic() >= deadline:
+                log.warning("放弃镜牢确认超时，尝试返回主界面")
+                back_init_menu()
+                break
+            if click_confirm_dialog("mirror/road_in_mir/towindow&forfeit_confirm_assets.png"):
                 break
             if auto.click_element("mirror/road_in_mir/forfeit_assets.png"):
                 time.sleep(1)
