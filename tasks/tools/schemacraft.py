@@ -603,10 +603,9 @@ class SchemacraftRunner:
             if self.keep_existing_ego:
                 # 取消弹窗后替换选项仍然选中，将同一张卡改为碎片后再确认。
                 if self.ego_sliver_tab is None:
-                    for text, (x, y) in frame.text_positions((1470, 340, 2350, 413)):
+                    for x, y in self._ego_sliver_tabs(frame):
                         if (
-                            search(r"sliver|残片", text, flags=IGNORECASE)
-                            and frame.blue_fraction((x - 145, 405, x + 45, 427)) > 0.15
+                            frame.blue_fraction((x - 145, 405, x + 45, 427)) > 0.15
                             and frame.card_tab_selected((x - 144, y), (x, y))
                         ):
                             self.ego_sliver_tab = (x, y)
@@ -985,6 +984,32 @@ class SchemacraftRunner:
             ego_pips = sorted(raw_ego) if isinstance(raw_ego, list) else []
         return (280, 340, min((x for x, _ in ego_pips), default=2200), 414)
 
+    @staticmethod
+    def _ego_sliver_tabs(frame: SchemacraftFrame, area=(1470, 340, 2350, 413)) -> list[tuple[int, int]]:
+        positions = frame.text_positions(area)
+        tabs = [
+            pos
+            for text, pos in positions
+            if search(r"sliver|残片|列片", text, flags=IGNORECASE)
+        ]
+        # OCR 偶发把「残片」识别成「列片」等近似字；按左侧 EGO 标题定位右侧按钮，
+        # 避免已选 EGO 卡片右侧标签误读时一直等待直到超时。
+        for text, (x, y) in positions:
+            if not search(r"替换\s*e\.?g\.?[o0]", text, flags=IGNORECASE):
+                continue
+            rights = [
+                pos
+                for _, pos in positions
+                if abs(pos[1] - y) <= 30 and 90 <= pos[0] - x <= 230
+            ]
+            if rights:
+                candidate = min(rights, key=lambda pos: abs(pos[0] - (x + 144)))
+            else:
+                candidate = (x + 144, y)
+            if not any(abs(candidate[0] - tx) < 40 for tx, _ in tabs):
+                tabs.append(candidate)
+        return sorted(tabs)
+
     def _id_sliver_tabs(self, frame: SchemacraftFrame, id_area) -> list[tuple[int, int]]:
         raw = frame.find("sliver_tab", id_area, threshold=0.84)
         tabs: list[tuple[int, int]] = sorted(raw) if isinstance(raw, list) else []
@@ -996,7 +1021,7 @@ class SchemacraftRunner:
             tabs = sorted(
                 pos
                 for text, pos in frame.text_positions(id_area)
-                if search(r"sliver|残片", text, flags=IGNORECASE)
+                if search(r"sliver|残片|列片", text, flags=IGNORECASE)
                 and not search(r"e\.?g\.?[o0]", text, flags=IGNORECASE)
             )
         return tabs
