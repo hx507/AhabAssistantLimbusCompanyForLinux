@@ -76,7 +76,13 @@ class SchemacraftFrame:
 
     def is_lobby(self):
         # 不用右上角的 [i]：撕裂特效会把它打乱到和编队页的小 i 分不开，“Lv”字样不受影响。
-        return bool(self.find("schemacraft_lv_assets", threshold=0.7))
+        # 首页会出现周期性的撕裂特效，单独匹配 Lv 偶发低于阈值；再用通行证标题和 OCR 兜底。
+        if self.find("schemacraft_lv_assets", threshold=0.7):
+            return True
+        if self.find("schemacraft_pass_assets", threshold=0.7):
+            return True
+        text = self.read_text((1700, 40, 2500, 200))
+        return bool(search(r"Lv\s*\d|图式构筑通行证|每周经验|weekly", text, flags=IGNORECASE))
 
     def find(self, name: str, area=None, threshold=0.84, scale=1):
         variants = self.template_variants(name)
@@ -550,6 +556,11 @@ class SchemacraftRunner:
         if frame.find("schemacraft_pass_assets"):
             return self.handle_pass_screen(frame)
         if self.settlement_confirmed:
+            # 结算后若误退到驾驶席/主界面，仍要允许重新进入图式构筑，避免状态锁死到超时。
+            if position := frame.find("schemacraft_entry_assets"):
+                return "打开图式构筑", position
+            if position := frame.find("home/drive_assets") or frame.find("drive_assets"):
+                return "打开 Drive", position
             return None
         if frame.find("forfeit_schemacraft_assets"):
             return "结束本局并结算经验", (1280, 780)
