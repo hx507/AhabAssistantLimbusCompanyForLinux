@@ -24,17 +24,24 @@ import threading
 import time
 from pathlib import Path
 
+from utils.os_flags import IS_WINDOWS
+
 # 解决 Windows DPI 缩放问题
-if sys.platform == "win32":
+if IS_WINDOWS:
     from ctypes import c_void_p, windll
 
     try:
+        # 1. 尝试 Win10 1703+ 的最强方案 (Per Monitor V2)
+        # -4 对应 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
         windll.user32.SetProcessDpiAwarenessContext(c_void_p(-4))
     except (AttributeError, OSError):
         try:
+            # 2. 尝试 Win8.1+ 的方案 (Per Monitor)
+            # 2 对应 PROCESS_PER_MONITOR_DPI_AWARE
             windll.shcore.SetProcessDpiAwareness(2)
         except (AttributeError, OSError):
             try:
+                # 3. 最后的兜底方案 (Win7/Vista)
                 windll.user32.SetProcessDPIAware()
             except Exception:
                 pass
@@ -206,7 +213,10 @@ os.environ['AALC_DEV_MODE'] = '1'
 """
 
         # Replace admin check
-        dev_content = dev_content.replace("if not pyuac.isUserAdmin():", "if False and not pyuac.isUserAdmin():")
+        dev_content = dev_content.replace(
+            "if IS_WINDOWS and not pyuac.isUserAdmin():",
+            "if False and IS_WINDOWS and not pyuac.isUserAdmin():",
+        )
 
         # Replace mutex check
         dev_content = dev_content.replace(

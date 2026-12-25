@@ -13,8 +13,10 @@ _ORIG_SSLKEYLOGFILE = os.environ.pop("SSLKEYLOGFILE", None)
 os.chdir(
     os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 )
+from utils.os_flags import IS_WINDOWS
+
 # 解决 Windows DPI 缩放问题
-if sys.platform == "win32":
+if IS_WINDOWS:
     from ctypes import c_void_p, windll
 
     try:
@@ -42,21 +44,19 @@ from module.logger.my_log import Logger
 Logger(translator=translate_logger_message)
 attach_ui_logging()
 
-# 管理员权限检查仅在 Windows 执行；Linux 构建不 import pyuac。
+# 获取管理员权限
+if IS_WINDOWS:
+    import pyuac
 from app.language_manager import LanguageManager
 from app.my_app import MainWindow
 from module.config import cfg
 
-if sys.platform == "win32":
-    # 获取管理员权限
-    import pyuac
-
-    if not pyuac.isUserAdmin():
-        try:
-            pyuac.runAsAdmin(False)
-            sys.exit(0)
-        except Exception:
-            sys.exit(1)
+if IS_WINDOWS and not pyuac.isUserAdmin():
+    try:
+        pyuac.runAsAdmin(False)
+        sys.exit(0)
+    except Exception:
+        sys.exit(1)
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QApplication

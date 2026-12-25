@@ -8,10 +8,10 @@ from time import sleep, time
 import psutil
 
 from module.config import cfg
+from utils.os_flags import IS_WINDOWS
 from utils.process_utils import game_process_matches, iter_game_processes
 from utils.singletonmeta import SingletonMeta
 
-IS_WINDOWS = sys.platform == "win32"
 IS_LINUX = sys.platform.startswith("linux")
 
 if IS_WINDOWS:

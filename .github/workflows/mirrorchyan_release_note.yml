@@ -13,7 +13,7 @@ jobs:
   mirrorchyan:
     # MirrorChyan 上游发布通道不属于 Linux fork；避免 release 编辑时误触发。
     if: github.repository == 'KIYI671/AhabAssistantLimbusCompany'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - id: uploading

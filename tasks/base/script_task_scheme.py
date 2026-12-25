@@ -1,4 +1,4 @@
-# ruff: noqa: E402
+import json
 import os
 import platform
 import random
@@ -8,12 +8,6 @@ import sys
 from datetime import datetime
 from threading import Event
 from time import sleep, time
-
-IS_WINDOWS = sys.platform == "win32"
-
-if IS_WINDOWS:
-    import win32api
-    import win32con
 
 from module.automation import auto
 from module.config import TeamSetting, cfg
@@ -38,8 +32,15 @@ from tasks.daily.get_prize import get_mail_prize, get_pass_prize
 from tasks.daily.luxcavation import EXP_luxcavation, thread_luxcavation
 from tasks.mirror.mirror import Mirror
 from tasks.teams.team_formation import select_battle_team
+from utils.os_flags import IS_WINDOWS
 from utils.path_manager import path_manager
 from utils.utils import calculate_the_teams, check_hard_mirror_time, get_day_of_week
+
+if IS_WINDOWS:
+    import winreg
+
+    import win32api
+    import win32con
 
 
 @begin_and_finish_time_log(task_name="一次经验本")
@@ -251,9 +252,6 @@ def _get_game_rendering_scale() -> int | None:
     if not IS_WINDOWS:
         return None
     try:
-        import json
-        import winreg
-
         root = winreg.HKEY_CURRENT_USER
         sub_key = r"Software\ProjectMoon\LimbusCompany"
         value_name = "LocalSave.LocalGameOptionData_h467498167"

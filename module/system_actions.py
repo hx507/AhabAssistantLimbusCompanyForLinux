@@ -1,6 +1,4 @@
-import ctypes
 import os
-import subprocess
 import threading
 from collections.abc import Iterable
 
@@ -19,16 +17,18 @@ from module.after_completion_types import (
 )
 from module.config import cfg
 from module.logger import log
+from module.system.power import apply_power_keep_awake, run_power_action
+from module.system.shell import run_command
 
-# SetThreadExecutionState 常量
-_ES_CONTINUOUS = 0x80000000
-_ES_SYSTEM_REQUIRED = 0x00000001
-_ES_DISPLAY_REQUIRED = 0x00000002
-_power_keep_awake_lock = threading.Lock()
-# SetThreadExecutionState 绑定调用线程，因此这里不能用单个全局 depth 表达状态。
-_power_keep_awake_depths: dict[int, int] = {}
-# Linux 使用 systemd-inhibit 子进程保持唤醒（不阻止用户操作）。
-_linux_inhibit_process: subprocess.Popen | None = None
+__all__ = [
+    "apply_power_keep_awake",
+    "autodaily_exit_to_after_completion_config",
+    "execute_after_completion",
+    "get_after_completion_config",
+    "set_after_completion_config",
+    "suspend_completion_actions",
+]
+
 _completion_actions_suspended = threading.Event()
 
 
@@ -38,37 +38,6 @@ def suspend_completion_actions(suspended: bool) -> None:
         _completion_actions_suspended.set()
     else:
         _completion_actions_suspended.clear()
-
-
-def _set_thread_execution_state(state: int) -> None:
-    result = ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint32(state))
-    if result == 0:
-        raise ctypes.WinError()
-
-
-def _update_keep_awake_depth(delta: int) -> tuple[int, int]:
-    # 启用与释放必须在同一线程配对，避免误清理其他线程的执行状态。
-    thread_id = threading.get_ident()
-    with _power_keep_awake_lock:
-        previous_depth = _power_keep_awake_depths.get(thread_id, 0)
-        current_depth = max(0, previous_depth + delta)
-        if current_depth == 0:
-            _power_keep_awake_depths.pop(thread_id, None)
-        else:
-            _power_keep_awake_depths[thread_id] = current_depth
-        return previous_depth, current_depth
-
-
-def _run_command_result(command: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, capture_output=True, text=True, check=False)
-
-
-def _run_command(command: list[str]) -> int:
-    result = _run_command_result(command)
-    if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or f"exit={result.returncode}"
-        log.warning(f"命令执行失败 {' '.join(command)}: {detail}")
-    return result.returncode
 
 
 def get_after_completion_config() -> tuple[list[str], str]:
@@ -116,75 +85,6 @@ def autodaily_exit_to_after_completion_config(exit_setting: list[bool] | tuple[b
         power_action = POWER_ACTION_SLEEP
 
     return actions, power_action
-
-
-def apply_power_keep_awake(enable: bool) -> None:
-    """
-    使用 SetThreadExecutionState 阻止系统休眠和关闭显示器。
-    状态绑定在调用线程上，线程结束时由 Windows 自动回收，无需手动 CloseHandle。
-    这里按线程维护深度计数，避免跨线程共享全局状态导致错误释放。
-    """
-    if os.name != "nt":
-        _apply_power_keep_awake_linux(enable)
-        return
-
-    try:
-        if enable:
-            previous_depth, _ = _update_keep_awake_depth(1)
-            if previous_depth == 0:
-                state = _ES_CONTINUOUS | _ES_SYSTEM_REQUIRED | _ES_DISPLAY_REQUIRED
-                _set_thread_execution_state(state)
-                log.info("已启用运行时防息屏和保持显示器常亮")
-        else:
-            previous_depth, current_depth = _update_keep_awake_depth(-1)
-            if previous_depth > 0 and current_depth == 0:
-                _set_thread_execution_state(_ES_CONTINUOUS)
-                log.info("已恢复系统默认息屏策略")
-    except Exception:
-        log.exception("设置防息屏状态失败")
-
-
-def _apply_power_keep_awake_linux(enable: bool) -> None:
-    """Keep the session awake on Linux via systemd-inhibit."""
-    global _linux_inhibit_process
-
-    with _power_keep_awake_lock:
-        if enable:
-            if _linux_inhibit_process is not None:
-                return
-            command = [
-                "systemd-inhibit",
-                "--what=idle:sleep",
-                "--who=AALC",
-                "--why=Limbus Company automation is running",
-                "--mode=block",
-                "sleep",
-                "infinity",
-            ]
-            try:
-                _linux_inhibit_process = subprocess.Popen(
-                    command,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    start_new_session=True,
-                )
-                log.info("已启用 systemd 防休眠")
-            except Exception:
-                log.exception("启用 systemd 防休眠失败")
-            return
-
-        process = _linux_inhibit_process
-        _linux_inhibit_process = None
-        if process is not None and process.poll() is None:
-            try:
-                process.terminate()
-                process.wait(timeout=3)
-            except Exception:
-                try:
-                    process.kill()
-                except Exception:
-                    pass
-            log.info("已恢复系统默认息屏策略")
 
 
 def _action_exit_game() -> None:
@@ -252,13 +152,13 @@ def _action_exit_game() -> None:
                 win32process = None
             if win32process is not None:
                 _, pid = win32process.GetWindowThreadProcessId(hwnd)
-                ret = _run_command(["taskkill", "/F", "/PID", str(pid)])
+                ret = run_command(["taskkill", "/F", "/PID", str(pid)])
                 if ret == 0:
                     log.info("已执行：退出游戏")
                     return
         # 兜底：按进程名结束
         game_process_name = cfg.get_value("game_process_name", "")
-        ret = _run_command(["taskkill", "/F", "/IM", game_process_name])
+        ret = run_command(["taskkill", "/F", "/IM", game_process_name])
         if ret == 0:
             log.info("已执行：退出游戏（进程名兜底）")
         else:
@@ -299,47 +199,6 @@ def _action_exit_emulator() -> None:
         log.error("退出模拟器失败：暂不支持非 MuMu 模拟器的整机关闭")
 
 
-def _action_power(power_action: str) -> None:
-    if power_action == POWER_ACTION_NONE:
-        return
-
-    if os.name != "nt":
-        commands = {
-            POWER_ACTION_SLEEP: (["systemctl", "suspend"], "睡眠"),
-            POWER_ACTION_HIBERNATE: (["systemctl", "hibernate"], "休眠"),
-            POWER_ACTION_SHUTDOWN: (["systemctl", "poweroff"], "关机"),
-            POWER_ACTION_LOCK: (["loginctl", "lock-session"], "锁屏"),
-        }
-        item = commands.get(power_action)
-        if item is None:
-            log.warning(f"未知电源动作: {power_action}")
-            return
-        command, label = item
-        if _run_command(command) == 0:
-            log.info(f"已执行：{label}")
-        return
-
-    if power_action == POWER_ACTION_SLEEP:
-        if _run_command(["rundll32.exe", "powrprof.dll,SetSuspendState", "Sleep"]) == 0:
-            log.info("已执行：睡眠")
-        return
-    if power_action == POWER_ACTION_HIBERNATE:
-        if _run_command(["rundll32.exe", "powrprof.dll,SetSuspendState", "Hibernate"]) == 0:
-            log.info("已执行：休眠")
-        return
-    if power_action == POWER_ACTION_SHUTDOWN:
-        if _run_command(["shutdown", "/s", "/t", "30"]) == 0:
-            log.info("已执行：关机（30 秒后）")
-        return
-    if power_action == POWER_ACTION_LOCK:
-        if ctypes.windll.user32.LockWorkStation() == 0:
-            log.warning("执行锁屏失败：LockWorkStation 返回 0")
-        else:
-            log.info("已执行：锁屏")
-        return
-    log.warning(f"未知电源动作: {power_action}")
-
-
 def execute_after_completion(actions: Iterable[str], power_action: str) -> bool:
     """
     执行结束后动作。
@@ -365,7 +224,7 @@ def execute_after_completion(actions: Iterable[str], power_action: str) -> bool:
             continue
 
     try:
-        _action_power(normalized_power.value)
+        run_power_action(normalized_power.value)
     except Exception:
         log.exception("执行电源动作失败")
 
