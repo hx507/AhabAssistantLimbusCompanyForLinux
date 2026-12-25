@@ -22,7 +22,7 @@ screenshot and input code.
 | Input | `module/automation/input_handlers/input.py` | `input.py` facade → `input_windows.py`, `input_linux.py` |
 | Screenshot | `module/automation/screenshot.py` | Same file; Windows functions + Linux `take_screenshot_x11` branch |
 | Game process detection | `game.py`, `utils/utils.py`, `tasks/base/retry.py` | `utils/process_utils.py` shared matcher |
-| Platform extras | `main.py`, toasts, schedule, system actions, updater | Linux guards/branches in the same files |
+| Platform extras | `main.py`, toasts, system layer, updater | Linux guards/branches in the same files and `module/system/{power,scheduler,secret_store}.py` |
 
 Important invariants:
 
@@ -156,11 +156,13 @@ Then run the app and check:
 - **`st_birthtime` does not exist on Linux.** Keep the
   `module/config/config.py` fallback (`st_mtime`).
 - **Linux CDK encryption is not DPAPI.** Keep the base64 `linux:` wrapper in
-  `utils/utils.py`; do not replace it with `win32crypt` only.
+  `module/system/secret_store.py`; do not replace it with `win32crypt` only.
 - **`app/windows_toast.py` must keep the Linux `notify-send` branch.**
-- **`utils/schedule_helper.py` must keep `ScheduleHelper_Linux`** (systemd user
-  timers + XDG autostart).
-- **`module/system_actions.py` must keep the Linux power/keep-awake branches.**
+- **`module/system/scheduler.py` must keep `LinuxSystemdScheduler`** (systemd
+  user timers + XDG autostart).
+- **`module/system/power.py` must keep the Linux `systemd-inhibit` keep-awake
+  and `systemctl`/`loginctl` power branches. `module/system_actions.py` must
+  keep Linux after-completion exit-game/exit-AALC behavior.**
 - **`module/update/check_update.py`** skips program auto-update on Linux but
   allows image resource sync to continue.
 - **`module/resource_sync/service.py`** uses GitHub-first `Auto` on Linux;
