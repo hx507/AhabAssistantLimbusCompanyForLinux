@@ -58,3 +58,27 @@ def test_settlement_state_can_recover_from_drive_screen():
     runner.settlement_confirmed = True
     frame = FakeFrame({"schemacraft_entry_assets": ENTRY_POS})
     assert runner.next_action(frame) == ("打开图式构筑", ENTRY_POS)
+
+
+def test_choose_reward_selects_ego_card_when_pips_score_is_lower():
+    class RewardFrame:
+        thresholds = []
+
+        def has_empty_counter(self, category):
+            return False
+
+        def read_text(self, box):
+            return "人格1/1 E.G.O0/1"
+
+        def find(self, name, area=None, threshold=0.84):
+            if name == "ego_reward_pips":
+                self.thresholds.append(threshold)
+                return [(1850, 550), (1516, 550)] if threshold <= 0.75 else []
+            return None
+
+        def blue_fraction(self, box):
+            return 0.0
+
+    frame = RewardFrame()
+    assert SchemacraftRunner().choose_reward(frame) == ("选取 E.G.O.", (1611, 600))
+    assert frame.thresholds and all(value <= 0.75 for value in frame.thresholds)

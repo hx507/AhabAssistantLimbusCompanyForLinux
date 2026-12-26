@@ -1014,7 +1014,7 @@ class SchemacraftRunner:
     @staticmethod
     def _id_tab_area(frame: SchemacraftFrame, ego_pips: list[tuple[int, int]] | None = None):
         if ego_pips is None:
-            raw_ego = frame.find("ego_reward_pips", (1100, 410, 2350, 690), threshold=0.83)
+            raw_ego = frame.find("ego_reward_pips", (1100, 410, 2350, 690), threshold=0.70)
             ego_pips = sorted(raw_ego) if isinstance(raw_ego, list) else []
         return (280, 340, min((x for x, _ in ego_pips), default=2200), 414)
 
@@ -1088,7 +1088,8 @@ class SchemacraftRunner:
             else:
                 self.skip_pending_reward()
 
-        raw_ego = frame.find("ego_reward_pips", (1100, 410, 2350, 690), threshold=0.83)
+        # 选完人格奖励后 EGO 卡会被压暗，ego_reward_pips 实测约 0.81 分；0.83 会漏检并卡住。
+        raw_ego = frame.find("ego_reward_pips", (1100, 410, 2350, 690), threshold=0.70)
         ego_pips: list[tuple[int, int]] = sorted(raw_ego) if isinstance(raw_ego, list) else []
         id_area = self._id_tab_area(frame, ego_pips)
         for label, category, x_offset in (
